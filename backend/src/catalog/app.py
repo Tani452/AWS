@@ -44,35 +44,57 @@ JSON Structure:
 def _generate_fallback_catalog(transcript: str, language: str) -> dict:
     """Generates an honest fallback catalog draft strictly based on the artisan description."""
     text_clean = transcript.strip()
-    words = text_clean.split()
-    short_title = " ".join(words[:6]) if words else "Handcrafted Creation"
-    title_en = short_title.capitalize() if short_title else "Handcrafted Creation"
-    desc_en = text_clean if text_clean else "Handcrafted with artisanal care and dedication."
+    lower_desc = text_clean.lower()
 
     # Inferred craft category from keywords in description
     cat = "handicrafts"
-    lower_desc = text_clean.lower()
+    item_title = "Handcrafted Artisan Creation"
+    item_title_hi = "पारंपरिक हस्तनिर्मित शिल्प"
+
     if any(k in lower_desc for k in ["metal", "bottle", "vessel", "brass", "copper", "steel", "bronze", "iron", "utensil"]):
         cat = "metalcraft"
+        if any(w in lower_desc for w in ["bottle", "drink", "water", "vessel", "cup", "glass"]):
+            item_title = "Handcrafted Metal Water Vessel"
+            item_title_hi = "हस्तनिर्मित धातु का जल पात्र"
+        else:
+            item_title = "Handcrafted Traditional Metalcraft"
+            item_title_hi = "पारंपरिक धातु शिल्प"
     elif any(k in lower_desc for k in ["clay", "pot", "pottery", "ceramic", "terracotta", "jug", "vase"]):
         cat = "pottery"
+        item_title = "Handcrafted Clay & Pottery Creation"
+        item_title_hi = "हस्तनिर्मित मिट्टी व पॉटरी शिल्प"
     elif any(k in lower_desc for k in ["wood", "carving", "wooden", "timber", "furniture"]):
         cat = "woodwork"
+        item_title = "Handcrafted Wooden Art Creation"
+        item_title_hi = "हस्तनिर्मित काष्ठ शिल्प"
     elif any(k in lower_desc for k in ["saree", "cloth", "textile", "shawl", "fabric", "silk", "cotton", "weaving", "dress"]):
         cat = "textiles"
+        item_title = "Handloom Traditional Textile"
+        item_title_hi = "पारंपरिक हथकरघा वस्त्र"
     elif any(k in lower_desc for k in ["jewelry", "necklace", "earring", "bracelet", "ring", "silver", "gold", "ornament"]):
         cat = "jewelry"
+        item_title = "Handcrafted Artisan Jewelry"
+        item_title_hi = "पारंपरिक हस्तनिर्मित आभूषण"
     elif any(k in lower_desc for k in ["painting", "art", "canvas", "drawing", "madhubani", "warli"]):
         cat = "paintings"
+        item_title = "Traditional Folk Art Painting"
+        item_title_hi = "पारंपरिक लोक चित्रकला"
     elif any(k in lower_desc for k in ["leather", "bag", "shoe", "wallet", "mojari", "jutti"]):
         cat = "leathercraft"
+        item_title = "Authentic Artisan Leathercraft"
+        item_title_hi = "प्रामाणिक चर्म शिल्प"
     elif any(k in lower_desc for k in ["bamboo", "cane", "jute", "basket", "wicker"]):
         cat = "bamboo_craft"
+        item_title = "Handcrafted Bamboo & Cane Art"
+        item_title_hi = "हस्तनिर्मित बांस व बेंत शिल्प"
+
+    title_en = item_title
+    title_hi = item_title_hi
+
+    desc_en = f"Authentic handcrafted creation made with traditional techniques. {text_clean.capitalize()}." if text_clean else "Handcrafted with artisanal care and dedication."
+    desc_hi = f"पारंपरिक कारीगरी से तैयार किया गया शुद्ध हस्तशिल्प। {text_clean}।" if text_clean else "कारीगरी और निष्ठा से तैयार किया गया हस्तशिल्प।"
 
     lang_code = language.split("-")[0] if language else "hi"
-    title_hi = f"हस्तनिर्मित शिल्प - {short_title}"
-    desc_hi = f"कारीगरी और निष्ठा से तैयार: {text_clean}"
-
     if lang_code == "en":
         title_regional = title_en
         desc_regional = desc_en

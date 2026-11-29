@@ -311,7 +311,7 @@ export async function generateCatalog({ transcript, language = 'hi-IN', category
 /**
  * Calls /price endpoint to compute fair-trade price range, cost breakdown, and reasoning.
  */
-export async function getPriceRecommendation({ category = 'handicrafts', materialCostInr, hoursOfWork, quantity = 1, imageKey }) {
+export async function getPriceRecommendation({ category = 'handicrafts', materialCostInr, hoursOfWork, quantity = 1, imageKey, description = '' }) {
   if (isMock) {
     await new Promise((resolve) => setTimeout(resolve, 400));
     const mat = Number(materialCostInr) || 200;
@@ -343,7 +343,7 @@ export async function getPriceRecommendation({ category = 'handicrafts', materia
   }
   return request('/price', {
     method: 'POST',
-    body: JSON.stringify({ category: category || 'handicrafts', materialCostInr, hoursOfWork, quantity, imageKey }),
+    body: JSON.stringify({ category: category || 'handicrafts', materialCostInr, hoursOfWork, quantity, imageKey, description }),
   });
 }
 export async function getProducts() {

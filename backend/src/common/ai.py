@@ -25,7 +25,13 @@ logger.setLevel(logging.INFO)
 _CACHED_GEMINI_KEY: Optional[str] = None
 
 # Free-tier Flash model supporting multimodal and structured JSON output
-DEFAULT_GEMINI_MODEL = "gemini-1.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
+GEMINI_MODELS = [
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+    "gemini-3.1-flash-lite-preview",
+]
 GEMINI_ENDPOINT_TEMPLATE = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
 )
@@ -120,11 +126,12 @@ def _call_gemini_rest_api(
     user_text: str,
     image_bytes: Optional[bytes] = None,
     image_mime: str = "image/jpeg",
+    model: Optional[str] = None,
 ) -> dict:
     """Executes a single generateContent call to Gemini REST API via urllib."""
     api_key = get_gemini_api_key()
-    model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
-    endpoint = GEMINI_ENDPOINT_TEMPLATE.format(model=model, key=api_key)
+    selected_model = model or os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+    endpoint = GEMINI_ENDPOINT_TEMPLATE.format(model=selected_model, key=api_key)
 
     # Build parts
     parts = []
@@ -167,7 +174,7 @@ def _call_gemini_rest_api(
 
     logger.info(
         "Calling Gemini REST API model=%s has_image=%s prompt_len=%d",
-        model,
+        selected_model,
         bool(image_bytes),
         len(user_text),
     )
@@ -201,63 +208,68 @@ def _generate_json_gemini(
     image_bytes: Optional[bytes] = None,
     image_mime: str = "image/jpeg",
 ) -> dict:
-    """Calls Gemini REST API with retry on 429/5xx, timeouts, and JSON parsing retry."""
+    """Calls Gemini REST API with model fallback, retry on 429/5xx, timeouts, and JSON parsing retry."""
     last_exception: Optional[Exception] = None
-    json_retry_used = False
+    configured_model = os.environ.get("GEMINI_MODEL")
+    candidate_models = [configured_model] if configured_model else GEMINI_MODELS
 
-    for attempt in range(MAX_RETRIES + 1):
-        try:
-            return _call_gemini_rest_api(
-                system_prompt=system_prompt,
-                user_text=user_text,
-                image_bytes=image_bytes,
-                image_mime=image_mime,
-            )
-        except urllib.error.HTTPError as e:
-            last_exception = e
-            status = e.code
-            logger.warning("Gemini API HTTP %d on attempt %d/%d", status, attempt + 1, MAX_RETRIES + 1)
+    for model_name in candidate_models:
+        json_retry_used = False
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                return _call_gemini_rest_api(
+                    system_prompt=system_prompt,
+                    user_text=user_text,
+                    image_bytes=image_bytes,
+                    image_mime=image_mime,
+                    model=model_name,
+                )
+            except urllib.error.HTTPError as e:
+                last_exception = e
+                status = e.code
+                logger.warning("Gemini API (%s) HTTP %d on attempt %d/%d", model_name, status, attempt + 1, MAX_RETRIES + 1)
 
-            # Retry once on 429 (rate limit) or 5xx (server error)
-            if status == 429 or 500 <= status < 600:
+                if status == 404:
+                    break
+
+                if status == 429 or 500 <= status < 600:
+                    if attempt < MAX_RETRIES:
+                        sleep_time = INITIAL_BACKOFF_SECONDS * (2**attempt)
+                        time.sleep(sleep_time)
+                        continue
+
+                if status == 429:
+                    raise AIError("AI assistant is experiencing high demand right now. Please wait a moment and try again.") from e
+                else:
+                    break
+
+            except (urllib.error.URLError, TimeoutError) as e:
+                last_exception = e
+                logger.warning("Gemini API (%s) network/timeout error on attempt %d: %s", model_name, attempt + 1, str(e))
                 if attempt < MAX_RETRIES:
                     sleep_time = INITIAL_BACKOFF_SECONDS * (2**attempt)
                     time.sleep(sleep_time)
                     continue
+                break
 
-            if status == 429:
-                raise AIError("AI assistant is experiencing high demand right now. Please wait a moment and try again.") from e
-            else:
-                raise AIError("The AI service is currently busy or experiencing issues. Please try again shortly.") from e
+            except ValueError as e:
+                last_exception = e
+                logger.warning("JSON parse failed on attempt %d: %s", attempt + 1, str(e))
+                if not json_retry_used and attempt < MAX_RETRIES:
+                    json_retry_used = True
+                    time.sleep(INITIAL_BACKOFF_SECONDS)
+                    continue
+                break
 
-        except (urllib.error.URLError, TimeoutError) as e:
-            last_exception = e
-            logger.warning("Gemini API network/timeout error on attempt %d: %s", attempt + 1, str(e))
-            if attempt < MAX_RETRIES:
-                sleep_time = INITIAL_BACKOFF_SECONDS * (2**attempt)
-                time.sleep(sleep_time)
-                continue
-            raise AIError("AI service request timed out. Please check your connection and retry.") from e
+            except AIError:
+                raise
 
-        except ValueError as e:
-            # JSON parsing error from the model response - retry once
-            last_exception = e
-            logger.warning("JSON parse failed on attempt %d: %s", attempt + 1, str(e))
-            if not json_retry_used and attempt < MAX_RETRIES:
-                json_retry_used = True
-                time.sleep(INITIAL_BACKOFF_SECONDS)
-                continue
-            raise AIError("AI service returned an invalid structured format. Please retry.") from e
+            except Exception as e:
+                last_exception = e
+                logger.error("Unexpected error in Gemini generation (%s): %s", model_name, type(e).__name__)
+                break
 
-        except AIError:
-            raise
-
-        except Exception as e:
-            last_exception = e
-            logger.error("Unexpected error in Gemini generation: %s", type(e).__name__)
-            raise AIError("An unexpected error occurred while communicating with the AI service.") from e
-
-    raise AIError("AI service request failed after retries.") from last_exception
+    raise AIError("The AI service is currently busy or experiencing issues. Please try again shortly.") from last_exception
 
 
 def _generate_json_bedrock(

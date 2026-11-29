@@ -519,6 +519,7 @@ export default function AddProductWizard() {
         hoursOfWork: Number(hoursWorked) || 1,
         quantity: Number(quantity) || 1,
         imageKey: finalImageKey,
+        description: catalog?.description_en || editDescEn || transcript || '',
       });
 
       setPriceRecommendation(rec);
