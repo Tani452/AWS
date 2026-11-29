@@ -12,6 +12,7 @@ import AddProductWizard from './screens/AddProductWizard';
 import MyShopScreen from './screens/MyShopScreen';
 import PublicShopScreen from './screens/PublicShopScreen';
 import ImpactScreen from './screens/ImpactScreen';
+import ExploreShopsScreen from './screens/ExploreShopsScreen';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -63,6 +64,8 @@ function AppContent() {
           />
           {/* Public Shop route: accessible without login */}
           <Route path="/shop/:shopId" element={<PublicShopScreen />} />
+          {/* Public Marketplace / Explore All Shops: accessible without login */}
+          <Route path="/explore" element={<ExploreShopsScreen />} />
           <Route
             path="/impact"
             element={

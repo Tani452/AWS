@@ -1,20 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { getStats, exportCatalogCsv } from '../api';
-import { ArrowLeft, Clock, ShoppingBag, MessageSquare, Award, Volume2, Download, Check, Share2, Phone } from 'lucide-react';
+import { ArrowLeft, ShoppingBag, MessageSquare, Award, Volume2, Download, Check, Share2, Phone } from 'lucide-react';
 
 export default function ImpactScreen() {
   const { t, speak } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [stats, setStats] = useState({
     productsCount: 0,
     enquiriesCount: 0,
-    estimatedMinutesSaved: 0,
-    isEstimate: true,
   });
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -24,15 +23,13 @@ export default function ImpactScreen() {
     setStats({
       productsCount: 0,
       enquiriesCount: 0,
-      estimatedMinutesSaved: 0,
-      isEstimate: true,
     });
     setLoading(true);
 
     async function loadStats() {
       try {
         const data = await getStats();
-        setStats(data || { productsCount: 0, enquiriesCount: 0, estimatedMinutesSaved: 0, isEstimate: true });
+        setStats(data || { productsCount: 0, enquiriesCount: 0 });
       } catch (err) {
         console.warn('Failed to load stats:', err);
       } finally {
@@ -45,7 +42,7 @@ export default function ImpactScreen() {
     } else {
       setLoading(false);
     }
-  }, [user?.sub]);
+  }, [user?.sub, location.key]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -84,24 +81,9 @@ export default function ImpactScreen() {
         </button>
       </div>
 
-      {/* Hero Impact Badge & Key Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="bg-gradient-to-tr from-saffron-600 to-amber-500 rounded-3xl p-6 text-white text-center shadow-xl space-y-2 flex flex-col justify-center">
-          <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center mx-auto text-2xl">
-            ⏳
-          </div>
-          <div className="text-4xl font-black tracking-tight">
-            {stats.estimatedMinutesSaved}
-          </div>
-          <div className="text-base font-bold text-amber-100">
-            {t('minutesSavedUnit')}
-          </div>
-          <p className="text-[11px] text-amber-100/90 leading-relaxed font-medium bg-black/10 py-1 px-3 rounded-full">
-            *Indicative: 15 mins saved / product
-          </p>
-        </div>
-
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm text-center flex flex-col justify-center space-y-2">
+      {/* Key Business Metrics */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div className="bg-white rounded-3xl p-6 border border-amber-200/90 shadow-sm text-center flex flex-col justify-center space-y-2">
           <ShoppingBag className="w-10 h-10 text-saffron-600 mx-auto" />
           <div className="text-4xl font-black text-slate-900">{stats.productsCount}</div>
           <div className="text-sm font-bold text-slate-500 uppercase tracking-wide">
@@ -109,7 +91,7 @@ export default function ImpactScreen() {
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm text-center flex flex-col justify-center space-y-2">
+        <div className="bg-white rounded-3xl p-6 border border-amber-200/90 shadow-sm text-center flex flex-col justify-center space-y-2">
           <MessageSquare className="w-10 h-10 text-indigo-600 mx-auto" />
           <div className="text-4xl font-black text-slate-900">{stats.enquiriesCount}</div>
           <div className="text-sm font-bold text-slate-500 uppercase tracking-wide">
@@ -125,10 +107,10 @@ export default function ImpactScreen() {
           <div className="space-y-2">
             <div className="flex items-center space-x-2 text-indigo-950 font-black text-lg">
               <Download className="w-6 h-6 text-saffron-600" />
-              <span>B2B & Government Marketplace Export</span>
+              <span>{t('b2bExportTitle')}</span>
             </div>
             <p className="text-xs text-slate-500 font-medium leading-relaxed">
-              Download your complete bilingual catalog as a standardized CSV file ready for ONDC, GeM, or export marketplaces.
+              {t('b2bExportDesc')}
             </p>
           </div>
           <button
@@ -139,12 +121,12 @@ export default function ImpactScreen() {
             {exportSuccess ? (
               <>
                 <Check className="w-5 h-5 text-emerald-400" />
-                <span>Downloaded Successfully!</span>
+                <span>{t('downloadedSuccess')}</span>
               </>
             ) : (
               <>
                 <Download className="w-5 h-5" />
-                <span>{exporting ? 'Generating CSV...' : t('exportCatalog')}</span>
+                <span>{exporting ? t('generatingCsv') : t('exportCatalog')}</span>
               </>
             )}
           </button>
@@ -154,20 +136,20 @@ export default function ImpactScreen() {
         <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-center space-x-2 text-indigo-900 font-extrabold text-lg">
             <Award className="w-6 h-6 text-saffron-600" />
-            <span>Empowering Bharat Artisans</span>
+            <span>{t('empoweringArtisans')}</span>
           </div>
           <ul className="text-xs text-slate-600 space-y-2 font-medium">
             <li className="flex items-center space-x-2">
               <span className="text-emerald-500 font-bold text-base">✓</span>
-              <span>Direct-to-buyer sales with zero commission cut</span>
+              <span>{t('highlightDirectSales')}</span>
             </li>
             <li className="flex items-center space-x-2">
               <span className="text-emerald-500 font-bold text-base">✓</span>
-              <span>Multilingual audio accessibility in 9 regional languages</span>
+              <span>{t('highlightAudioAccess')}</span>
             </li>
             <li className="flex items-center space-x-2">
               <span className="text-emerald-500 font-bold text-base">✓</span>
-              <span>Dignity-affirming labor wage protection (₹100/hr minimum)</span>
+              <span>{t('highlightWageProtection')}</span>
             </li>
           </ul>
         </div>

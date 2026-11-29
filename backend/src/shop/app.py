@@ -1,4 +1,4 @@
-"""ShopFunction (Public): returns public-safe product listing for an artisan's storefront."""
+"""ShopFunction (Public): returns public-safe product listing for an artisan's storefront or all shops."""
 import os
 import sys
 import boto3
@@ -32,6 +32,78 @@ def lambda_handler(event, context):
     s3 = boto3.client("s3", region_name=region_name)
     table = dynamodb.Table(table_name)
 
+    # If browsing all shops or marketplace exploration
+    if shop_id in ("all", "explore", "marketplace"):
+        try:
+            resp = table.scan(Limit=200)
+            items = resp.get("Items", [])
+        except Exception as e:
+            return error_response(f"Failed to scan marketplace: {str(e)}", status_code=500)
+
+        shops_map = {}
+        all_products = []
+        for item in items:
+            p_owner = item.get("ownerId") or item.get("shopId") or "artisan"
+            image_key = item.get("imageKey", "")
+            image_url = ""
+            if image_key:
+                try:
+                    image_url = s3.generate_presigned_url(
+                        ClientMethod="get_object",
+                        Params={"Bucket": media_bucket, "Key": image_key},
+                        ExpiresIn=PRESIGNED_GET_EXPIRY,
+                    )
+                except Exception:
+                    image_url = ""
+
+            artisan_name = item.get("artisanName") or "Artisan"
+            p_data = {
+                "productId": item.get("productId"),
+                "shopId": p_owner,
+                "artisanName": artisan_name,
+                "category": item.get("category", "handicrafts"),
+                "title_en": item.get("title_en", ""),
+                "title_hi": item.get("title_hi", ""),
+                "title_regional": item.get("title_regional", ""),
+                "description_en": item.get("description_en", ""),
+                "description_hi": item.get("description_hi", ""),
+                "description_regional": item.get("description_regional", ""),
+                "language": item.get("language", ""),
+                "price": float(item.get("price", 0)),
+                "imageUrl": image_url,
+                "createdAt": item.get("createdAt", ""),
+            }
+            # Include any specific language localized titles and descriptions
+            for k, v in item.items():
+                if (k.startswith("title_") or k.startswith("description_")) and k not in p_data:
+                    p_data[k] = v
+
+            all_products.append(p_data)
+
+            if p_owner not in shops_map:
+                shops_map[p_owner] = {
+                    "shopId": p_owner,
+                    "artisanName": artisan_name if artisan_name != "Artisan" else f"Artisan Store ({p_owner[:8]})",
+                    "productCount": 0,
+                    "sampleImage": image_url,
+                    "sampleTitle": item.get("title_en") or item.get("title_hi") or "",
+                }
+            shops_map[p_owner]["productCount"] += 1
+            if not shops_map[p_owner]["sampleImage"] and image_url:
+                shops_map[p_owner]["sampleImage"] = image_url
+            if artisan_name != "Artisan":
+                shops_map[p_owner]["artisanName"] = artisan_name
+
+        shops_list = list(shops_map.values())
+
+        return success_response({
+            "shopId": shop_id,
+            "shops": shops_list,
+            "products": all_products,
+            "count": len(all_products),
+        })
+
+    # Single artisan shop query
     try:
         resp = table.query(KeyConditionExpression=Key("ownerId").eq(shop_id))
         items = resp.get("Items", [])
@@ -40,7 +112,10 @@ def lambda_handler(event, context):
 
     # Filter strictly to public-safe fields with presigned image URLs
     public_products = []
+    artisan_name = "Artisan"
     for item in items:
+        if item.get("artisanName"):
+            artisan_name = item.get("artisanName")
         image_key = item.get("imageKey", "")
         image_url = ""
         if image_key:
@@ -53,25 +128,31 @@ def lambda_handler(event, context):
             except Exception:
                 image_url = ""
 
-        public_products.append({
+        p_data = {
             "productId": item.get("productId"),
             "shopId": shop_id,
+            "artisanName": item.get("artisanName") or artisan_name,
+            "category": item.get("category", "handicrafts"),
             "title_en": item.get("title_en", ""),
             "title_hi": item.get("title_hi", ""),
+            "title_regional": item.get("title_regional", ""),
             "description_en": item.get("description_en", ""),
             "description_hi": item.get("description_hi", ""),
-            "price": item.get("price", 0),
-            "category": item.get("category", "handicrafts"),
-            "tags": item.get("tags", []),
-            "materials": item.get("materials", []),
-            "technique": item.get("technique", ""),
-            "craft_tradition": item.get("craft_tradition", ""),
+            "description_regional": item.get("description_regional", ""),
+            "language": item.get("language", ""),
+            "price": float(item.get("price", 0)),
             "imageUrl": image_url,
             "createdAt": item.get("createdAt", ""),
-        })
+        }
+        for k, v in item.items():
+            if (k.startswith("title_") or k.startswith("description_")) and k not in p_data:
+                p_data[k] = v
+
+        public_products.append(p_data)
 
     return success_response({
         "shopId": shop_id,
+        "artisanName": artisan_name,
         "products": public_products,
         "count": len(public_products),
     })

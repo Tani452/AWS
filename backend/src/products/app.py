@@ -104,25 +104,36 @@ def _handle_post(event, user_id: str, s3, bucket: str, table):
     except Exception:
         price_dec = Decimal("0")
 
+    claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
+    artisan_name = body.get("artisanName") or claims.get("name") or ""
+
     item = {
         "ownerId": user_id,
         "productId": product_id,
         "shopId": user_id,
+        "artisanName": artisan_name.strip(),
+        "category": str(body.get("category") or "handicrafts").strip().lower(),
         "title_en": body.get("title_en", "").strip(),
         "title_hi": body.get("title_hi", "").strip(),
         "description_en": body.get("description_en", "").strip(),
         "description_hi": body.get("description_hi", "").strip(),
         "price": price_dec,
-        "category": body.get("category", "handicrafts").strip(),
-        "tags": body.get("tags", []),
-        "materials": body.get("materials", []),
-        "technique": body.get("technique", ""),
-        "craft_tradition": body.get("craft_tradition", ""),
-        "care_instructions_en": body.get("care_instructions_en", ""),
         "imageKey": final_image_key,
         "createdAt": body.get("createdAt") or now_iso,
         "updatedAt": now_iso,
     }
+
+    if body.get("title_regional"):
+        item["title_regional"] = body.get("title_regional").strip()
+    if body.get("description_regional"):
+        item["description_regional"] = body.get("description_regional").strip()
+    if body.get("language"):
+        lang = body.get("language")
+        item["language"] = lang
+        if body.get(f"title_{lang}"):
+            item[f"title_{lang}"] = body.get(f"title_{lang}").strip()
+        if body.get(f"description_{lang}"):
+            item[f"description_{lang}"] = body.get(f"description_{lang}").strip()
 
     try:
         table.put_item(Item=item)

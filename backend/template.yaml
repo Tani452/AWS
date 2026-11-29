@@ -357,6 +357,7 @@ Resources:
               Action:
                 - dynamodb:GetItem
                 - dynamodb:Query
+                - dynamodb:Scan
               Resource: !GetAtt ProductsTable.Arn
             - Effect: Allow
               Action:
@@ -404,6 +405,7 @@ Resources:
               Action:
                 - dynamodb:GetItem
                 - dynamodb:Query
+                - dynamodb:Scan
               Resource: !GetAtt ProductsTable.Arn
       Events:
         ExportCsv:
@@ -424,6 +426,7 @@ Resources:
               Action:
                 - dynamodb:GetItem
                 - dynamodb:Query
+                - dynamodb:Scan
               Resource: !GetAtt ProductsTable.Arn
             - Effect: Allow
               Action:

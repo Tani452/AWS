@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Plus,
   Mic,
@@ -13,7 +13,6 @@ import {
   Check,
   Package,
   MessageSquare,
-  Sparkles,
   ArrowRight,
   TrendingUp,
   X,
@@ -27,6 +26,7 @@ export default function HomeScreen() {
   const { t, speak, lang } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -92,7 +92,7 @@ export default function HomeScreen() {
     return () => {
       mounted = false;
     };
-  }, [user?.sub, user?.email]);
+  }, [user?.sub, user?.email, location.key]);
 
   const handleShare = async () => {
     try {
@@ -116,7 +116,7 @@ export default function HomeScreen() {
     }
   };
 
-  const rawName = user?.email ? user.email.split('@')[0] : (user?.username || 'Artisan');
+  const rawName = user?.name || (user?.email ? user.email.split('@')[0] : (user?.username || (typeof localStorage !== 'undefined' ? localStorage.getItem('kaarigar_user_name') : '') || 'Artisan'));
   const artisanName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
   const totalValue = products.reduce((acc, p) => acc + (Number(p.price) || 0), 0);
 
@@ -126,10 +126,10 @@ export default function HomeScreen() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">
-            Namaste, {artisanName}
+            {t('greetingPrefix')}, {artisanName}
           </h1>
           <p className="text-xs md:text-sm text-slate-500 font-medium">
-            Handcrafted Artistry • Bharat Artisan Store
+            {t('artisanStoreSubtitle')}
           </p>
         </div>
 
@@ -137,7 +137,7 @@ export default function HomeScreen() {
           {/* Welcome status pill */}
           <div className="px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center space-x-1.5 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Welcome to KAARIGAR</span>
+            <span>{t('welcomeKaarigar')}</span>
           </div>
 
           <button
@@ -155,10 +155,10 @@ export default function HomeScreen() {
       <div className="bg-white rounded-3xl border border-amber-200/80 p-6 shadow-sm space-y-4">
         <div className="space-y-1">
           <h2 className="text-lg md:text-xl font-black text-slate-900">
-            Add a new craft in 5 minutes
+            {t('addCraftHeroTitle')}
           </h2>
           <p className="text-xs md:text-sm text-slate-500 font-medium">
-            One photo, then just speak about your piece in your own language.
+            {t('addCraftHeroSubtitle')}
           </p>
         </div>
 
@@ -169,7 +169,7 @@ export default function HomeScreen() {
             className="px-6 py-3.5 bg-saffron-600 hover:bg-saffron-700 active:bg-saffron-800 text-white font-bold text-sm rounded-2xl shadow-sm shadow-saffron-600/20 flex items-center space-x-2 active:scale-95 transition-all"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Add product</span>
+            <span>{t('btnBigAddProduct')}</span>
           </button>
 
           {/* Neutral Secondary Button: Speak instead */}
@@ -178,7 +178,7 @@ export default function HomeScreen() {
             className="px-5 py-3.5 bg-white hover:bg-amber-50 border border-amber-200 text-slate-800 font-bold text-sm rounded-2xl shadow-sm flex items-center space-x-2 active:scale-95 transition-all"
           >
             <Mic className="w-4 h-4 text-saffron-600" />
-            <span>Speak instead</span>
+            <span>{t('btnSpeakInstead')}</span>
           </button>
 
           {/* Neutral Secondary Button: My Shop */}
@@ -204,11 +204,11 @@ export default function HomeScreen() {
             </div>
             <div>
               <h4 className="text-sm font-black text-slate-900 flex items-center space-x-2">
-                <span>{stats.enquiriesCount || stats.enquiries?.length} New Buyer Inquiry Received!</span>
-                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] rounded-full font-bold">New</span>
+                <span>{(stats.enquiriesCount || stats.enquiries?.length)} {t('newInquiryReceived')}</span>
+                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] rounded-full font-bold">{t('badgeNew')}</span>
               </h4>
               <p className="text-xs text-slate-600 font-medium">
-                Tap to view buyer contact details and reply on WhatsApp.
+                {t('tapToViewInquiry')}
               </p>
             </div>
           </div>
@@ -219,24 +219,24 @@ export default function HomeScreen() {
             }}
             className="px-4 py-2 bg-saffron-600 hover:bg-saffron-700 text-white text-xs font-bold rounded-xl shadow-sm shrink-0"
           >
-            View
+            {t('btnView')}
           </button>
         </div>
       )}
 
-      {/* 4 Metric / KPI Chips in a Grid matching reference image */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+      {/* 3 Metric / KPI Chips in a Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
         {/* Metric 1: Listed */}
         <div className="bg-white rounded-3xl p-4 md:p-5 border border-amber-200/80 shadow-sm space-y-1 text-left">
           <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            <span>LISTED</span>
+            <span>{t('metricListed')}</span>
             <Package className="w-4 h-4 text-saffron-600" />
           </div>
           <div className="text-2xl md:text-3xl font-black text-slate-900">
             {products.length || stats.productsCount || 0}
           </div>
           <div className="text-[11px] text-slate-500 font-medium">
-            published to shop
+            {t('publishedToShop')}
           </div>
         </div>
 
@@ -247,7 +247,7 @@ export default function HomeScreen() {
           title="Click to view customer inquiries"
         >
           <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            <span>ENQUIRIES</span>
+            <span>{t('metricEnquiries')}</span>
             <div className="flex items-center space-x-1">
               {(stats.enquiriesCount > 0 || (stats.enquiries && stats.enquiries.length > 0)) && (
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -259,7 +259,7 @@ export default function HomeScreen() {
             {stats.enquiriesCount || (stats.enquiries?.length || 0)}
           </div>
           <div className="text-[11px] text-saffron-700 font-bold flex items-center space-x-1">
-            <span>{stats.enquiriesCount > 0 ? `${stats.enquiriesCount} awaiting reply` : 'customer contacts'}</span>
+            <span>{stats.enquiriesCount > 0 ? `${stats.enquiriesCount} ${t('awaitingReply')}` : t('customerContacts')}</span>
             <span className="text-xs group-hover:translate-x-0.5 transition-transform">→</span>
           </div>
         </div>
@@ -267,28 +267,14 @@ export default function HomeScreen() {
         {/* Metric 3: Value */}
         <div className="bg-white rounded-3xl p-4 md:p-5 border border-amber-200/80 shadow-sm space-y-1 text-left">
           <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            <span>CATALOG VALUE</span>
+            <span>{t('metricCatalogValue')}</span>
             <span className="text-saffron-600 font-black text-sm">₹</span>
           </div>
           <div className="text-2xl md:text-3xl font-black text-slate-900">
             ₹{totalValue > 0 ? totalValue.toLocaleString('en-IN') : '0'}
           </div>
           <div className="text-[11px] text-slate-500 font-medium">
-            100% fair artisan price
-          </div>
-        </div>
-
-        {/* Metric 4: AI Drafts */}
-        <div className="bg-white rounded-3xl p-4 md:p-5 border border-amber-200/80 shadow-sm space-y-1 text-left">
-          <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            <span>TIME SAVED</span>
-            <Sparkles className="w-4 h-4 text-saffron-600" />
-          </div>
-          <div className="text-2xl md:text-3xl font-black text-slate-900">
-            {(products.length || 1) * 15}m
-          </div>
-          <div className="text-[11px] text-slate-500 font-medium">
-            via AI automation
+            {t('fairArtisanPrice')}
           </div>
         </div>
       </div>
@@ -297,12 +283,12 @@ export default function HomeScreen() {
       {products.length > 0 && (
         <div className="space-y-3 pt-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-black text-slate-900">Recent crafts</h3>
+            <h3 className="text-lg font-black text-slate-900">{t('recentCrafts')}</h3>
             <button
               onClick={() => navigate('/my-shop')}
               className="text-xs font-bold text-saffron-600 hover:text-saffron-700 flex items-center space-x-1"
             >
-              <span>See all</span>
+              <span>{t('seeAll')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -326,14 +312,19 @@ export default function HomeScreen() {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/90 text-emerald-800 backdrop-blur shadow-sm">
-                      • Published
+                      • {t('statusPublished')}
                     </span>
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-slate-900 truncate">
                       {displayTitle}
                     </h4>
-                    <div className="text-xs font-black text-saffron-600 mt-0.5">
+                    {p.category && (
+                      <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200">
+                        {t(`category_${p.category}`) || p.category}
+                      </span>
+                    )}
+                    <div className="text-xs font-black text-saffron-600 mt-1">
                       ₹{p.price}
                     </div>
                   </div>
@@ -381,7 +372,7 @@ export default function HomeScreen() {
                 {t('exportCatalog')}
               </span>
               <span className="text-xs text-slate-500 font-medium block">
-                {exporting ? 'Generating CSV...' : 'B2B & Government format'}
+                {exporting ? t('generatingCsv') : t('csvFormatB2b')}
               </span>
             </div>
           </div>
@@ -401,7 +392,7 @@ export default function HomeScreen() {
                 {t('impactScreen')}
               </span>
               <span className="text-xs text-slate-500 font-medium block">
-                Time saved & inquiries received
+                {t('impactSummarySubtitle')}
               </span>
             </div>
           </div>
@@ -423,7 +414,7 @@ export default function HomeScreen() {
                     {t('viewEnquiries') || 'Customer Inquiries'}
                   </h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    {stats.enquiries?.length || stats.enquiriesCount || 0} messages from prospective buyers
+                    {stats.enquiries?.length || stats.enquiriesCount || 0} {t('buyerInquiriesSubtitle')}
                   </p>
                 </div>
               </div>
@@ -444,10 +435,10 @@ export default function HomeScreen() {
                     📬
                   </div>
                   <h4 className="text-base font-bold text-slate-900">
-                    No inquiries yet
+                    {t('noEnquiriesYet')}
                   </h4>
                   <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-                    {t('noEnquiriesYet') || 'When buyers view your shop and send custom requests or purchase inquiries, they will appear here.'}
+                    {t('noEnquiriesYet')}
                   </p>
                   <button
                     onClick={() => {
@@ -457,7 +448,7 @@ export default function HomeScreen() {
                     className="px-5 py-2.5 bg-saffron-600 hover:bg-saffron-700 text-white font-bold text-xs rounded-2xl shadow-sm inline-flex items-center space-x-2"
                   >
                     <Share2 className="w-4 h-4" />
-                    <span>Share Shop Link</span>
+                    <span>{t('shareShop')}</span>
                   </button>
                 </div>
               ) : (
@@ -490,7 +481,7 @@ export default function HomeScreen() {
                           </div>
                           <div>
                             <h4 className="text-sm font-black text-slate-900">
-                              {enq.buyerName || 'Prospective Buyer'}
+                              {enq.buyerName || t('customerLabel')}
                             </h4>
                             <div className="flex items-center space-x-2 text-[11px] text-slate-500 font-medium">
                               <span>📞 {enq.buyerContact}</span>
@@ -517,7 +508,7 @@ export default function HomeScreen() {
                             className="w-10 h-10 rounded-xl object-cover border border-amber-200 shrink-0"
                           />
                           <div className="min-w-0 flex-1">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Inquired Craft</span>
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{t('interestedIn')}</span>
                             <h5 className="text-xs font-bold text-slate-900 truncate">{prodTitle}</h5>
                           </div>
                           <div className="text-xs font-black text-saffron-600 shrink-0">
@@ -529,7 +520,7 @@ export default function HomeScreen() {
                       {/* Message Bubble */}
                       <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200/80">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                          Buyer Message:
+                          {t('messageLabel')}:
                         </span>
                         <p className="text-xs text-slate-800 font-medium leading-relaxed italic">
                           "{enq.message}"
@@ -543,7 +534,7 @@ export default function HomeScreen() {
                           className="flex-1 min-h-[40px] px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm flex items-center justify-center space-x-1.5 transition-all"
                         >
                           <Share2 className="w-3.5 h-3.5" />
-                          <span>{t('replyOnWhatsApp') || 'Reply on WhatsApp'}</span>
+                          <span>{t('replyWhatsApp')}</span>
                         </button>
 
                         {enq.buyerContact && (
@@ -552,7 +543,7 @@ export default function HomeScreen() {
                             className="min-h-[40px] px-4 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs rounded-xl shadow-sm flex items-center justify-center space-x-1.5 transition-all"
                           >
                             <Phone className="w-3.5 h-3.5 text-slate-600" />
-                            <span>{t('callBuyer') || 'Call Buyer'}</span>
+                            <span>{t('phoneLabel')}</span>
                           </a>
                         )}
                       </div>
@@ -565,13 +556,13 @@ export default function HomeScreen() {
             {/* Modal Footer */}
             <div className="bg-white px-5 sm:px-6 py-3.5 border-t border-amber-200/80 flex items-center justify-between shrink-0">
               <span className="text-xs text-slate-500 font-medium hidden sm:inline">
-                Connect directly with buyers via WhatsApp or phone call
+                {t('tapToViewInquiry')}
               </span>
               <button
                 onClick={() => setShowEnquiriesModal(false)}
                 className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors ml-auto"
               >
-                Close
+                {t('close')}
               </button>
             </div>
           </div>

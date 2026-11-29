@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { getProducts, deleteProduct } from '../api';
 import { ArrowLeft, Trash2, Plus, Volume2, Share2, ExternalLink } from 'lucide-react';
 import { playProductAudio } from '../i18n';
@@ -10,6 +10,7 @@ export default function MyShopScreen() {
   const { t, speak, lang } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -38,7 +39,7 @@ export default function MyShopScreen() {
     } else {
       setLoading(false);
     }
-  }, [user?.sub]);
+  }, [user?.sub, location.key]);
 
   const handleDelete = async (productId, title) => {
     if (!window.confirm(`Are you sure you want to delete "${title}" from your shop?`)) return;
@@ -88,10 +89,10 @@ export default function MyShopScreen() {
       <div className="bg-gradient-to-r from-indigo-900 to-indigo-950 p-4 rounded-3xl text-white flex items-center justify-between shadow-md">
         <div className="min-w-0 pr-2">
           <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider block">
-            Public Storefront
+            {t('publicStorefront')}
           </span>
           <p className="text-xs font-medium text-indigo-100 truncate">
-            No login required for buyers
+            {t('noLoginRequired')}
           </p>
         </div>
         <div className="flex space-x-2 flex-shrink-0">
@@ -102,7 +103,7 @@ export default function MyShopScreen() {
             title="View Public Storefront"
           >
             <ExternalLink className="w-4 h-4" />
-            <span className="hidden sm:inline">View</span>
+            <span className="hidden sm:inline">{t('btnView')}</span>
           </button>
           <button
             onClick={handleShareShopWhatsApp}
@@ -133,8 +134,8 @@ export default function MyShopScreen() {
       {!loading && products.length === 0 && (
         <div className="text-center py-16 px-4 bg-white rounded-3xl border border-amber-200">
           <span className="text-5xl block mb-3">🧺</span>
-          <h2 className="text-lg font-bold text-slate-800 mb-1">Your shop is empty</h2>
-          <p className="text-sm text-slate-500 mb-6">Add your first handcrafted creation now.</p>
+          <h2 className="text-lg font-bold text-slate-800 mb-1">{t('shopEmpty')}</h2>
+          <p className="text-sm text-slate-500 mb-6">{t('addFirstCraft')}</p>
           <button
             onClick={() => navigate('/add-product')}
             className="px-6 py-3.5 bg-saffron-600 hover:bg-saffron-700 text-white font-bold rounded-2xl shadow-sm inline-flex items-center space-x-2"
@@ -181,9 +182,11 @@ export default function MyShopScreen() {
                     <h3 className="text-lg font-extrabold text-slate-900 leading-snug">
                       {displayTitle}
                     </h3>
-                    <span className="inline-block text-xs font-bold text-saffron-600 uppercase tracking-wider mt-0.5">
-                      {p.category}
-                    </span>
+                    {p.category && (
+                      <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200">
+                        {t(`category_${p.category}`) || p.category}
+                      </span>
+                    )}
                   </div>
 
                   <button

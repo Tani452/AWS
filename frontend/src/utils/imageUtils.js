@@ -181,19 +181,76 @@ export async function compositeOnSquareBackground(imageElement, bgColorKey = 'wh
 }
 
 /**
+ * Resizes a Blob or File to a maximum dimension (default 1024px) for optimal inference performance.
+ */
+export async function resizeBlobToMax(blob, maxDimension = 1024) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      let { width, height } = img;
+      if (width <= maxDimension && height <= maxDimension) {
+        URL.revokeObjectURL(img.src);
+        resolve(blob);
+        return;
+      }
+      if (width > height) {
+        height = Math.round((height * maxDimension) / width);
+        width = maxDimension;
+      } else {
+        width = Math.round((width * maxDimension) / height);
+        height = maxDimension;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (resized) => {
+          URL.revokeObjectURL(img.src);
+          resolve(resized || blob);
+        },
+        'image/jpeg',
+        0.9
+      );
+    };
+    img.onerror = () => resolve(blob);
+    img.src = URL.createObjectURL(blob);
+  });
+}
+
+/**
  * High-level AI Studio processor:
- * 1. Resizes input photo to max 1600px JPEG.
+ * 1. Resizes input photo to max 1024px for fast, stable in-browser AI segmentation.
  * 2. In mock mode: skips real BG removal and returns original photo with lighting fix.
- * 3. In real mode: invokes @imgly/background-removal with progress callbacks.
- * 4. On failure: falls back gracefully to original photo with lighting fix.
- * 5. Composites onto selected 1:1 square background (white / cream / black).
+ * 3. In real mode: invokes @imgly/background-removal using the fast, reliable isnet_quint8 model.
+ * 4. Reuses existingCutoutBlob if already computed, allowing instant background color switching.
+ * 5. On failure: falls back gracefully to original photo with lighting fix.
+ * 6. Composites onto selected 1:1 square background (white / cream / black).
  */
 export async function processStudioImage({
   imageBlob,
+  existingCutoutBlob = null,
   bgColor = 'white',
   skipBgRemoval = false,
-  onProgress = () => {},
+  onProgress = () => { },
 }) {
+  // If an existing transparent cutout is provided, composite instantly onto the chosen background
+  if (existingCutoutBlob) {
+    onProgress({ stage: 'composite', percent: 80, note: 'Compositing onto 1:1 studio background...' });
+    const cutoutImg = await loadImageFromBlob(existingCutoutBlob);
+    const composited = await compositeOnSquareBackground(cutoutImg, bgColor, true);
+    onProgress({ stage: 'done', percent: 100, note: 'Studio background applied!' });
+    return {
+      cutoutBlob: existingCutoutBlob,
+      finalBlob: composited.blob,
+      finalDataUrl: composited.dataUrl,
+      fallbackUsed: false,
+      mockSkipped: false,
+    };
+  }
+
   // If mock mode or explicit skip, return original with lighting fix
   if (isMock || skipBgRemoval) {
     onProgress({ stage: 'lighting', percent: 50, note: isMock ? 'Mock mode: applying instant lighting fix...' : 'Applying lighting fix...' });
@@ -201,6 +258,7 @@ export async function processStudioImage({
     const composited = await compositeOnSquareBackground(img, bgColor, true);
     onProgress({ stage: 'done', percent: 100, note: 'Ready!' });
     return {
+      cutoutBlob: null,
       finalBlob: composited.blob,
       finalDataUrl: composited.dataUrl,
       fallbackUsed: false,
@@ -208,18 +266,29 @@ export async function processStudioImage({
     };
   }
 
-  // Real mode: try @imgly/background-removal
+  // Real mode: try @imgly/background-removal with isnet_quint8
   try {
-    onProgress({ stage: 'init', percent: 10, note: 'Initializing AI background removal...' });
+    onProgress({ stage: 'init', percent: 15, note: 'Optimizing craft photo for AI segmentation...' });
+    // Pre-scale image to 1024px to match ISNet tensor size and prevent browser memory exhaustion
+    const targetBlob = await resizeBlobToMax(imageBlob, 1024);
+
+    onProgress({ stage: 'init', percent: 25, note: 'Loading AI cutout model...' });
     const { removeBackground } = await import('@imgly/background-removal');
 
-    onProgress({ stage: 'download', percent: 30, note: 'Downloading AI model (first time can take a few seconds)...' });
+    onProgress({ stage: 'download', percent: 35, note: 'Isolating craft and removing background...' });
 
-    const cutoutBlob = await removeBackground(imageBlob, {
+    // Use isnet_quint8 (38MB quantized, 11 chunks vs 80MB 22 chunks) for fast, robust client-side removal
+    const cutoutBlob = await removeBackground(targetBlob, {
+      model: 'isnet_quint8',
+      debug: false,
+      output: {
+        format: 'image/png',
+        quality: 0.85,
+      },
       progress: (key, current, total) => {
-        let pct = 30;
+        let pct = 35;
         if (total > 0) {
-          pct = Math.min(85, Math.round(30 + (current / total) * 55));
+          pct = Math.min(85, Math.round(35 + (current / total) * 50));
         }
         onProgress({ stage: key, percent: pct, note: 'Removing background in browser...' });
       },
@@ -231,6 +300,7 @@ export async function processStudioImage({
 
     onProgress({ stage: 'done', percent: 100, note: 'Studio enhancement complete!' });
     return {
+      cutoutBlob,
       finalBlob: composited.blob,
       finalDataUrl: composited.dataUrl,
       fallbackUsed: false,
@@ -238,7 +308,7 @@ export async function processStudioImage({
     };
   } catch (err) {
     console.warn('Background removal failed, falling back to lighting fix:', err);
-    onProgress({ stage: 'fallback', percent: 85, note: 'Background removal unavailable, applying lighting fix...' });
+    onProgress({ stage: 'fallback', percent: 85, note: 'Applying studio lighting fix...' });
 
     // Fall back to original photo with lighting fix
     const origImg = await loadImageFromBlob(imageBlob);
@@ -246,6 +316,7 @@ export async function processStudioImage({
     onProgress({ stage: 'done', percent: 100, note: 'Lighting enhanced (original background retained).' });
 
     return {
+      cutoutBlob: null,
       finalBlob: fallbackComposited.blob,
       finalDataUrl: fallbackComposited.dataUrl,
       fallbackUsed: true,

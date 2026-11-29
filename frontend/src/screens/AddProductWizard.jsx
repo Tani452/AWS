@@ -37,17 +37,6 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
-const CATEGORIES = [
-  { id: 'textiles', labelEn: 'Textiles & Sarees', labelHi: 'वस्त्र व साड़ियां', icon: '🧵' },
-  { id: 'pottery', labelEn: 'Clay & Pottery', labelHi: 'मिट्टी व बर्तन', icon: '🏺' },
-  { id: 'woodwork', labelEn: 'Woodwork & Toys', labelHi: 'काष्ठकला व खिलौने', icon: '🪵' },
-  { id: 'metalcraft', labelEn: 'Brass & Metalcraft', labelHi: 'पीतल व धातु शिल्प', icon: '🔔' },
-  { id: 'jewelry', labelEn: 'Artisan Jewelry', labelHi: 'हस्तनिर्मित आभूषण', icon: '💍' },
-  { id: 'paintings', labelEn: 'Heritage Paintings', labelHi: 'पारंपरिक चित्रकला', icon: '🎨' },
-  { id: 'leathercraft', labelEn: 'Leather Craft', labelHi: 'चर्म शिल्प', icon: '👞' },
-  { id: 'bamboo_craft', labelEn: 'Bamboo & Cane', labelHi: 'बांस व बेंत शिल्प', icon: '🧺' },
-];
-
 export default function AddProductWizard() {
   const { t, lang, currentLangObj, speak } = useLanguage();
   const { user } = useAuth();
@@ -75,16 +64,16 @@ export default function AddProductWizard() {
   const [fileStats, setFileStats] = useState(null);
 
   // ---------------------------------------------------------------------------
-  // STEP 2: AI STUDIO (REKOGNITION + BG REMOVAL + LIGHTING FIX + 1:1 COMPOSITE)
+  // STEP 2: AI STUDIO (BG REMOVAL + LIGHTING FIX + 1:1 COMPOSITE)
   // ---------------------------------------------------------------------------
   const [enhanceTips, setEnhanceTips] = useState([]);
-  const [category, setCategory] = useState('textiles');
   const [bgColor, setBgColor] = useState('white'); // 'white' | 'cream' | 'black'
   const [bgRemovalProgress, setBgRemovalProgress] = useState(null);
   const [studioBlob, setStudioBlob] = useState(null);
   const [studioDataUrl, setStudioDataUrl] = useState('');
   const [finalImageKey, setFinalImageKey] = useState('');
   const [fallbackNotice, setFallbackNotice] = useState(false);
+  const [cutoutBlob, setCutoutBlob] = useState(null);
 
   // ---------------------------------------------------------------------------
   // STEP 3: VOICE STORY (WEB SPEECH API)
@@ -98,12 +87,17 @@ export default function AddProductWizard() {
   // STEP 4: AI BILINGUAL CATALOG
   // ---------------------------------------------------------------------------
   const [catalog, setCatalog] = useState(null);
-  const [catalogLanguageView, setCatalogLanguageView] = useState('both'); // 'both' | 'hi' | 'en'
+  const [category, setCategory] = useState('handicrafts');
+  const [catalogLanguageView, setCatalogLanguageView] = useState(lang === 'en' ? 'en' : 'both');
   const [isEditingCatalog, setIsEditingCatalog] = useState(false);
   const [editTitleEn, setEditTitleEn] = useState('');
   const [editTitleHi, setEditTitleHi] = useState('');
   const [editDescEn, setEditDescEn] = useState('');
   const [editDescHi, setEditDescHi] = useState('');
+
+  useEffect(() => {
+    setCatalogLanguageView(lang === 'en' ? 'en' : 'both');
+  }, [lang]);
 
   // ---------------------------------------------------------------------------
   // STEP 5: FAIR-TRADE PRICE ASSISTANT
@@ -134,7 +128,7 @@ export default function AddProductWizard() {
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
-        } catch {}
+        } catch { }
       }
     };
   }, []);
@@ -202,7 +196,7 @@ export default function AddProductWizard() {
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play().catch(() => {});
+        videoRef.current.play().catch(() => { });
       }
     } catch (camErr) {
       console.warn('Camera access error:', camErr);
@@ -259,27 +253,29 @@ export default function AddProductWizard() {
   // ---------------------------------------------------------------------------
   // STEP 2 HANDLERS: AI Studio Analysis & Processing
   // ---------------------------------------------------------------------------
-  const startStudioProcessing = async (chosenBg = bgColor) => {
+  const startStudioProcessing = async (chosenBg = bgColor, forceRerun = false) => {
     if (!resizedBlob || !rawImageKey) return;
 
     setError('');
     setLoading(true);
     setLoadingMessage('AI Studio: checking lighting & quality...');
 
+    if (forceRerun) {
+      setCutoutBlob(null);
+    }
+
     try {
-      // 1. Rekognition call for photo quality tips and category
+      // 1. Photo quality tips
       const enhanceData = await enhanceImage(rawImageKey);
       if (enhanceData.tips && enhanceData.tips.length > 0) {
         setEnhanceTips(enhanceData.tips);
       }
-      if (enhanceData.category) {
-        setCategory(enhanceData.category);
-      }
 
       // 2. Browser background removal & 1:1 compositing
-      setLoadingMessage('AI Studio: creating studio lighting and background...');
+      setLoadingMessage('AI Studio: isolating craft and applying studio background...');
       const studioRes = await processStudioImage({
         imageBlob: resizedBlob,
+        existingCutoutBlob: forceRerun ? null : cutoutBlob,
         bgColor: chosenBg,
         onProgress: (p) => {
           setBgRemovalProgress(p);
@@ -287,6 +283,9 @@ export default function AddProductWizard() {
         },
       });
 
+      if (studioRes.cutoutBlob) {
+        setCutoutBlob(studioRes.cutoutBlob);
+      }
       setStudioBlob(studioRes.finalBlob);
       setStudioDataUrl(studioRes.finalDataUrl);
       setFallbackNotice(studioRes.fallbackUsed);
@@ -319,7 +318,30 @@ export default function AddProductWizard() {
 
   const handleBgColorChange = async (color) => {
     setBgColor(color);
-    await startStudioProcessing(color);
+    if (cutoutBlob) {
+      // Instant compositing with existing cutout (zero latency, zero model download)
+      setLoading(true);
+      try {
+        const studioRes = await processStudioImage({
+          imageBlob: resizedBlob,
+          existingCutoutBlob: cutoutBlob,
+          bgColor: color,
+        });
+        setStudioBlob(studioRes.finalBlob);
+        setStudioDataUrl(studioRes.finalDataUrl);
+
+        // Upload updated color version
+        const uploadResp = await getUploadUrl('image/jpeg');
+        await uploadToS3(uploadResp.uploadUrl, studioRes.finalBlob, 'image/jpeg');
+        setFinalImageKey(uploadResp.key);
+      } catch (err) {
+        console.warn('Instant color change error:', err);
+      } finally {
+        setLoading(false);
+      }
+    } else {
+      await startStudioProcessing(color);
+    }
   };
 
   // ---------------------------------------------------------------------------
@@ -335,7 +357,7 @@ export default function AddProductWizard() {
     if (isListening) {
       try {
         recognitionRef.current?.stop();
-      } catch {}
+      } catch { }
       setIsListening(false);
       return;
     }
@@ -401,83 +423,67 @@ export default function AddProductWizard() {
       const catResult = await generateCatalog({
         transcript: textDesc,
         language: currentLangObj.bcp47,
-        category,
         imageKey: finalImageKey,
       });
 
-      // Cache successful result in localStorage for live demo resilience
-      try {
-        localStorage.setItem('kalamitra_last_catalog_cache', JSON.stringify(catResult));
-      } catch {}
-
       setCatalog(catResult);
+      if (catResult?.category) {
+        setCategory(catResult.category);
+      }
       setEditTitleEn(catResult.title_en || '');
-      setEditTitleHi(catResult.title_regional || catResult.title_hi || '');
+      setEditTitleHi(lang === 'en' ? (catResult.title_hi || '') : (catResult.title_regional || catResult.title_hi || ''));
       setEditDescEn(catResult.description_en || '');
-      setEditDescHi(catResult.description_regional || catResult.description_hi || '');
+      setEditDescHi(lang === 'en' ? (catResult.description_hi || '') : (catResult.description_regional || catResult.description_hi || ''));
       setCurrentStep(4);
     } catch (err) {
       console.warn('AI catalog generation notice:', err.message);
-      // Fallback: recover from last successful cache or construct a smart draft
-      let fallbackData = null;
-      try {
-        const cached = localStorage.getItem('kalamitra_last_catalog_cache');
-        if (cached) {
-          fallbackData = JSON.parse(cached);
-        }
-      } catch {}
+      const textClean = textDesc.trim();
+      const words = textClean.split(/\s+/);
+      const shortTitle = words.slice(0, 6).join(' ');
+      const titleEn = shortTitle ? (shortTitle.charAt(0).toUpperCase() + shortTitle.slice(1)) : 'Handcrafted Artisan Creation';
+      const descEn = textClean || 'Handcrafted with traditional care and dedication.';
+      const titleHi = `हस्तनिर्मित शिल्प - ${shortTitle}`;
+      const descHi = `कारीगरी और निष्ठा से तैयार: ${textClean}`;
+      const titleReg = lang === 'en' ? titleEn : titleHi;
+      const descReg = lang === 'en' ? descEn : descHi;
 
-      if (!fallbackData) {
-        const textLower = textDesc.toLowerCase();
-        const cleanCat = (category || 'handicrafts').replace('_', ' ');
-        const isWater = textLower.includes('पाणी') || textLower.includes('पिण्यासाठी') || textLower.includes('पानी') || textLower.includes('water');
-        const isClay = textLower.includes('माती') || textLower.includes('मटका') || textLower.includes('भांडे') || textLower.includes('clay');
-        const isTextile = textLower.includes('कापड') || textLower.includes('रेशम') || textLower.includes('सिल्क') || textLower.includes('साड़ी');
-
-        let titleEn = `Authentic Handcrafted ${cleanCat.charAt(0).toUpperCase() + cleanCat.slice(1)}`;
-        let descEn = 'Handcrafted with traditional devotion using authentic, sustainable materials that celebrate Indian artisan craftsmanship.';
-        let titleReg = `पारंपरिक हस्तनिर्मित ${cleanCat}`;
-        let descReg = `पारंपरिक कारागिरी आणि निष्ठेने साकारलेली हस्तकला: ${textDesc}। भारतीय समृद्ध संस्कृती आणि कौशल्याचा सुंदर संगम.`;
-
-        if (isWater) {
-          titleEn = 'Artisanal Pure Drinking Water Bottle & Vessel';
-          descEn = 'Specially crafted for healthy everyday hydration and storing pure drinking water. Handmade using authentic Indian artisan traditions to keep water naturally cool and fresh.';
-          titleReg = 'पारंपरिक हस्तनिर्मित पाणी पिण्याची बाटली';
-          descReg = `शुद्ध पाणी पिण्यासाठी आणि दैनंदिन वापरासाठी निष्ठेने घडवलेली सुंदर बाटली: ${textDesc}। अस्सल भारतीय कारागिरीचे प्रतीक.`;
-        } else if (isClay) {
-          titleEn = `Traditional Terracotta Clay Craft`;
-          descEn = 'Wheel-thrown by master artisans from organic riverbed clay. Naturally porous and eco-friendly, keeping water and food fresh and chemical-free.';
-          titleReg = 'पारंपरिक मातीची हस्तकला';
-          descReg = `नदीच्या नैसर्गिक मातीपासून कुंभाराच्या चाकावर घडवलेले अस्सल भांडे: ${textDesc}.`;
-        } else if (isTextile) {
-          titleEn = `Heritage Handwoven Fabric & Textile`;
-          descEn = 'Woven on traditional handlooms using organic natural yarns and heritage weave motifs. Represents authentic sustainable Indian craftsmanship.';
-          titleReg = 'पारंपरिक हातमाग विणकाम वस्त्र';
-          descReg = `पारंपरिक हातमागावर नैसर्गिक धाग्यांनी विणलेले देखणे वस्त्र: ${textDesc}.`;
-        }
-
-        fallbackData = {
-          title_en: titleEn,
-          title_hi: `पारंपरिक हस्तनिर्मित ${cleanCat}`,
-          title_regional: titleReg,
-          description_en: descEn,
-          description_hi: `पारंपरिक कारीगरी और निष्ठा से तैयार: ${textDesc}। भारतीय शिल्प कला का सुंदर संगम।`,
-          description_regional: descReg,
-          category: isWater || isClay ? 'pottery' : (category || 'handicrafts'),
-          materials: ['Pure Natural Materials', 'Eco-friendly Elements'],
-          technique: 'Traditional Handcraft',
-          craft_tradition: 'Heritage Craft',
-          care_instructions_en: 'Gently wipe with a soft cloth. Keep away from harsh direct sunlight.',
-          tags: ['handcrafted', 'traditional', 'artisanal', 'madeinbharat'],
-          seo_keywords: ['authentic indian craft', 'handmade product', 'bharat crafts'],
-        };
+      // Inferred craft category from keywords
+      let fallbackCat = 'handicrafts';
+      const lower = textClean.toLowerCase();
+      if (['metal', 'bottle', 'vessel', 'brass', 'copper', 'steel', 'bronze', 'iron', 'utensil'].some(k => lower.includes(k))) {
+        fallbackCat = 'metalcraft';
+      } else if (['clay', 'pot', 'pottery', 'ceramic', 'terracotta', 'jug', 'vase'].some(k => lower.includes(k))) {
+        fallbackCat = 'pottery';
+      } else if (['wood', 'carving', 'wooden', 'timber', 'furniture'].some(k => lower.includes(k))) {
+        fallbackCat = 'woodwork';
+      } else if (['saree', 'cloth', 'textile', 'shawl', 'fabric', 'silk', 'cotton', 'weaving', 'dress'].some(k => lower.includes(k))) {
+        fallbackCat = 'textiles';
+      } else if (['jewelry', 'necklace', 'earring', 'bracelet', 'ring', 'silver', 'gold', 'ornament'].some(k => lower.includes(k))) {
+        fallbackCat = 'jewelry';
+      } else if (['painting', 'art', 'canvas', 'drawing', 'madhubani', 'warli'].some(k => lower.includes(k))) {
+        fallbackCat = 'paintings';
+      } else if (['leather', 'bag', 'shoe', 'wallet', 'mojari', 'jutti'].some(k => lower.includes(k))) {
+        fallbackCat = 'leathercraft';
+      } else if (['bamboo', 'cane', 'jute', 'basket', 'wicker'].some(k => lower.includes(k))) {
+        fallbackCat = 'bamboo_craft';
       }
+      setCategory(fallbackCat);
+
+      const fallbackData = {
+        category: fallbackCat,
+        title_en: titleEn,
+        title_hi: titleHi,
+        title_regional: titleReg,
+        description_en: descEn,
+        description_hi: descHi,
+        description_regional: descReg,
+      };
 
       setCatalog(fallbackData);
       setEditTitleEn(fallbackData.title_en || '');
-      setEditTitleHi(fallbackData.title_hi || '');
+      setEditTitleHi(lang === 'en' ? (fallbackData.title_hi || '') : (fallbackData.title_regional || fallbackData.title_hi || ''));
       setEditDescEn(fallbackData.description_en || '');
-      setEditDescHi(fallbackData.description_hi || '');
+      setEditDescHi(lang === 'en' ? (fallbackData.description_hi || '') : (fallbackData.description_regional || fallbackData.description_hi || ''));
       setError('AI assistant is busy right now. We preserved your draft description so you can continue editing.');
       setCurrentStep(4);
     } finally {
@@ -508,7 +514,7 @@ export default function AddProductWizard() {
 
     try {
       const rec = await getPriceRecommendation({
-        category,
+        category: category || 'handicrafts',
         materialCostInr: Number(materialCost) || 0,
         hoursOfWork: Number(hoursWorked) || 1,
         quantity: Number(quantity) || 1,
@@ -535,36 +541,33 @@ export default function AddProductWizard() {
     setLoadingMessage('Saving product to your shop & S3 media...');
 
     try {
-      const regionalTitle = editTitleHi || catalog?.title_regional || catalog?.title_hi || '';
-      const regionalDesc = editDescHi || catalog?.description_regional || catalog?.description_hi || '';
+      const isEnglishOnly = lang === 'en';
+      const cleanTitleEn = editTitleEn || catalog?.title_en || 'Handcrafted Craft Item';
+      const cleanDescEn = editDescEn || catalog?.description_en || transcript || '';
+      const cleanTitleHi = catalog?.title_hi || (isEnglishOnly ? '' : editTitleHi) || 'हस्तनिर्मित शिल्प';
+      const cleanDescHi = catalog?.description_hi || (isEnglishOnly ? '' : editDescHi) || '';
+      const cleanTitleReg = isEnglishOnly
+        ? cleanTitleEn
+        : (editTitleHi || catalog?.title_regional || catalog?.title_hi || cleanTitleEn);
+      const cleanDescReg = isEnglishOnly
+        ? cleanDescEn
+        : (editDescHi || catalog?.description_regional || catalog?.description_hi || cleanDescEn);
 
       const productPayload = {
-        title_en: editTitleEn || catalog?.title_en || 'Handcrafted Craft Item',
-        title_hi: catalog?.title_hi || regionalTitle || 'हस्तनिर्मित शिल्प',
-        title_regional: regionalTitle,
-        [`title_${lang}`]: regionalTitle,
-        description_en: editDescEn || catalog?.description_en || transcript || '',
-        description_hi: catalog?.description_hi || regionalDesc || '',
-        description_regional: regionalDesc,
-        [`description_${lang}`]: regionalDesc,
+        artisanName: user?.name || (typeof localStorage !== 'undefined' ? localStorage.getItem('kaarigar_user_name') : '') || '',
+        category: category || 'handicrafts',
+        title_en: cleanTitleEn,
+        title_hi: cleanTitleHi,
+        title_regional: cleanTitleReg,
+        ...(isEnglishOnly ? {} : { [`title_${lang}`]: cleanTitleReg }),
+        description_en: cleanDescEn,
+        description_hi: cleanDescHi,
+        description_regional: cleanDescReg,
+        ...(isEnglishOnly ? {} : { [`description_${lang}`]: cleanDescReg }),
         language: lang,
-        category,
         price: Number(chosenPrice),
         imageKey: finalImageKey,
         finalDataUrl: studioDataUrl || originalDataUrl,
-        materials: catalog?.materials || [],
-        technique: catalog?.technique || '',
-        craft_tradition: catalog?.craft_tradition || '',
-        care_instructions_en: catalog?.care_instructions_en || '',
-        tags: catalog?.tags || [],
-        pricingDetails: {
-          materialCost: Number(materialCost),
-          hoursWorked: Number(hoursWorked),
-          quantity: Number(quantity),
-          minPrice: priceRecommendation?.min_price,
-          suggestedPrice: priceRecommendation?.suggested_price,
-          maxPrice: priceRecommendation?.max_price,
-        },
       };
 
       const result = await saveProduct(productPayload);
@@ -600,8 +603,14 @@ export default function AddProductWizard() {
     setStudioBlob(null);
     setStudioDataUrl('');
     setFinalImageKey('');
+    setEnhanceTips([]);
     setTranscript('');
     setCatalog(null);
+    setEditTitleEn('');
+    setEditTitleHi('');
+    setEditDescEn('');
+    setEditDescHi('');
+    setCatalogLanguageView(lang === 'en' ? 'en' : 'both');
     setPriceRecommendation(null);
     setSavedProduct(null);
     setError('');
@@ -664,18 +673,16 @@ export default function AddProductWizard() {
               return (
                 <div
                   key={stepNum}
-                  className={`flex flex-col items-center flex-1 transition-all ${
-                    active ? 'text-saffron-600 scale-105' : completed ? 'text-emerald-600' : 'text-slate-400'
-                  }`}
+                  className={`flex flex-col items-center flex-1 transition-all ${active ? 'text-saffron-600 scale-105' : completed ? 'text-emerald-600' : 'text-slate-400'
+                    }`}
                 >
                   <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black mb-1 transition-all ${
-                      completed
-                        ? 'bg-emerald-500 text-white'
-                        : active
+                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black mb-1 transition-all ${completed
+                      ? 'bg-emerald-500 text-white'
+                      : active
                         ? 'bg-saffron-600 text-white ring-4 ring-saffron-200'
                         : 'bg-slate-100 text-slate-500'
-                    }`}
+                      }`}
                   >
                     {completed ? <Check className="w-4 h-4" /> : stepNum}
                   </div>
@@ -744,7 +751,7 @@ export default function AddProductWizard() {
                   videoRef.current = el;
                   if (el && streamRef.current && el.srcObject !== streamRef.current) {
                     el.srcObject = streamRef.current;
-                    el.play().catch(() => {});
+                    el.play().catch(() => { });
                   }
                 }}
                 autoPlay
@@ -899,8 +906,15 @@ export default function AddProductWizard() {
               )}
 
               {fallbackNotice && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs font-semibold text-amber-800">
-                  ℹ️ Original background kept with enhanced lighting fix applied.
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs font-semibold text-amber-800 flex items-center justify-between">
+                  <span>ℹ️ Original background kept with enhanced lighting fix applied.</span>
+                  <button
+                    onClick={() => startStudioProcessing(bgColor, true)}
+                    disabled={loading}
+                    className="ml-2 px-3 py-1 bg-saffron-600 hover:bg-saffron-700 text-white rounded-xl font-bold text-[11px] shadow-sm shrink-0 active:scale-95 transition-all"
+                  >
+                    Retry Background Removal 🪄
+                  </button>
                 </div>
               )}
             </div>
@@ -923,9 +937,8 @@ export default function AddProductWizard() {
                       key={b.id}
                       onClick={() => handleBgColorChange(b.id)}
                       disabled={loading}
-                      className={`py-3 px-2 rounded-2xl border-2 text-xs font-black transition-all flex flex-col items-center justify-center space-y-1 ${b.bgClass} ${
-                        bgColor === b.id ? 'ring-3 ring-saffron-500 border-saffron-600 shadow-md scale-105' : b.borderClass
-                      }`}
+                      className={`py-3 px-2 rounded-2xl border-2 text-xs font-black transition-all flex flex-col items-center justify-center space-y-1 ${b.bgClass} ${bgColor === b.id ? 'ring-3 ring-saffron-500 border-saffron-600 shadow-md scale-105' : b.borderClass
+                        }`}
                     >
                       <div className={`w-4 h-4 rounded-full border ${bgColor === b.id ? 'bg-saffron-600' : 'bg-transparent'}`} />
                       <span className={b.id === 'black' ? 'text-white' : 'text-slate-800'}>{b.label}</span>
@@ -934,17 +947,11 @@ export default function AddProductWizard() {
                 </div>
               </div>
 
-              {/* Rekognition Photo Quality Tips & Category */}
+              {/* Photo Quality Tips */}
               <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    {t('photoQualityTips')}
-                  </span>
-                  <span className="px-2.5 py-1 rounded-full text-xs font-black bg-indigo-50 text-indigo-800 border border-indigo-200">
-                    {t('detectedCategory')}: {category}
-                  </span>
-                </div>
-
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                  {t('photoQualityTips')}
+                </span>
                 <ul className="space-y-1.5 text-xs font-medium text-slate-700">
                   {enhanceTips.length > 0 ? (
                     enhanceTips.map((tip, idx) => (
@@ -997,11 +1004,10 @@ export default function AddProductWizard() {
                 onClick={toggleSpeechRecognition}
                 disabled={!speechSupported}
                 aria-label={isListening ? "Stop voice recording" : "Start speaking voice description"}
-                className={`w-36 h-36 rounded-full flex flex-col items-center justify-center shadow-2xl transition-all active:scale-95 border-4 ${
-                  isListening
-                    ? 'bg-red-600 border-red-300 animate-pulse ring-8 ring-red-200 text-white'
-                    : 'bg-saffron-600 border-saffron-400 text-white hover:bg-saffron-700'
-                }`}
+                className={`w-36 h-36 rounded-full flex flex-col items-center justify-center shadow-2xl transition-all active:scale-95 border-4 ${isListening
+                  ? 'bg-red-600 border-red-300 animate-pulse ring-8 ring-red-200 text-white'
+                  : 'bg-saffron-600 border-saffron-400 text-white hover:bg-saffron-700'
+                  }`}
               >
                 {isListening ? (
                   <MicOff className="w-14 h-14 mb-1" />
@@ -1119,31 +1125,53 @@ export default function AddProductWizard() {
 
           {/* Language View Selector */}
           <div className="flex rounded-2xl bg-white p-1 border border-slate-200 shadow-sm max-w-md mx-auto">
-            {[
-              { id: 'both', label: 'Bilingual (Both)' },
-              { id: 'regional', label: currentLangObj.label },
-              { id: 'en', label: 'English' },
-            ].map((v) => (
-              <button
-                key={v.id}
-                onClick={() => setCatalogLanguageView(v.id)}
-                className={`flex-1 py-2 text-xs font-black rounded-xl transition-all ${
-                  catalogLanguageView === v.id
+            {lang === 'en' ? (
+              [
+                { id: 'en', label: 'English Copy' },
+                { id: 'both', label: 'Bilingual (English + Hindi)' },
+              ].map((v) => (
+                <button
+                  key={v.id}
+                  onClick={() => setCatalogLanguageView(v.id)}
+                  className={`flex-1 py-2 text-xs font-black rounded-xl transition-all ${catalogLanguageView === v.id
                     ? 'bg-saffron-600 text-white shadow'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {v.label}
-              </button>
-            ))}
+                    }`}
+                >
+                  {v.label}
+                </button>
+              ))
+            ) : (
+              [
+                { id: 'both', label: 'Bilingual (Both)' },
+                ...(currentLangObj.code !== 'en' ? [{ id: 'regional', label: currentLangObj.label }] : []),
+                { id: 'en', label: 'English' },
+              ].map((v) => (
+                <button
+                  key={v.id}
+                  onClick={() => setCatalogLanguageView(v.id)}
+                  className={`flex-1 py-2 text-xs font-black rounded-xl transition-all ${catalogLanguageView === v.id
+                    ? 'bg-saffron-600 text-white shadow'
+                    : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  {v.label}
+                </button>
+              ))
+            )}
           </div>
 
           {/* Bilingual Catalog Card */}
           <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-md space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Catalog Preview
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center space-x-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Catalog Preview
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                  {t(`category_${category}`) || category}
+                </span>
+              </div>
               <button
                 onClick={() => setIsEditingCatalog(!isEditingCatalog)}
                 className="text-xs font-black text-saffron-600 flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200"
@@ -1156,6 +1184,27 @@ export default function AddProductWizard() {
             {/* Editable Mode */}
             {isEditingCatalog ? (
               <div className="space-y-3 pt-2">
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
+                    {t('pricingCategoryLabel')}
+                  </label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+                  >
+                    <option value="metalcraft">{t('category_metalcraft')}</option>
+                    <option value="pottery">{t('category_pottery')}</option>
+                    <option value="woodwork">{t('category_woodwork')}</option>
+                    <option value="jewelry">{t('category_jewelry')}</option>
+                    <option value="textiles">{t('category_textiles')}</option>
+                    <option value="paintings">{t('category_paintings')}</option>
+                    <option value="leathercraft">{t('category_leathercraft')}</option>
+                    <option value="bamboo_craft">{t('category_bamboo_craft')}</option>
+                    <option value="handicrafts">{t('category_handicrafts')}</option>
+                  </select>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-bold text-slate-700">English Title</label>
@@ -1167,7 +1216,9 @@ export default function AddProductWizard() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-700">{currentLangObj.label} Title</label>
+                    <label className="text-xs font-bold text-slate-700">
+                      {lang === 'en' ? 'Hindi Title (हिंदी)' : `${currentLangObj.label} Title`}
+                    </label>
                     <input
                       type="text"
                       value={editTitleHi}
@@ -1187,7 +1238,9 @@ export default function AddProductWizard() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-700">{currentLangObj.label} {t('step4Title')}</label>
+                    <label className="text-xs font-bold text-slate-700">
+                      {lang === 'en' ? 'Hindi Story (हिंदी)' : `${currentLangObj.label} ${t('step4Title')}`}
+                    </label>
                     <textarea
                       rows={4}
                       value={editDescHi}
@@ -1235,10 +1288,10 @@ export default function AddProductWizard() {
                   <div className="space-y-2 bg-amber-50/50 p-4 rounded-2xl border border-amber-100">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-black uppercase text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                        {currentLangObj.label} {t('step4Title')}
+                        {lang === 'en' ? 'Hindi (हिंदी) Translation' : `${currentLangObj.label} Copy`}
                       </span>
                       <button
-                        onClick={() => speak(catalog.description_regional || catalog.description_hi, true)}
+                        onClick={() => speak((lang === 'en' ? catalog.description_hi : (catalog.description_regional || catalog.description_hi)), true)}
                         className="text-xs text-slate-400 hover:text-slate-700"
                         title={t('readAloud')}
                       >
@@ -1246,32 +1299,13 @@ export default function AddProductWizard() {
                       </button>
                     </div>
                     <h3 className="text-lg font-black text-slate-900 leading-tight">
-                      {catalog.title_regional || catalog.title_hi}
+                      {lang === 'en' ? (catalog.title_hi || catalog.title_regional) : (catalog.title_regional || catalog.title_hi)}
                     </h3>
                     <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                      {catalog.description_regional || catalog.description_hi}
+                      {lang === 'en' ? (catalog.description_hi || catalog.description_regional) : (catalog.description_regional || catalog.description_hi)}
                     </p>
                   </div>
                 )}
-              </div>
-            )}
-
-            {/* Tags & Materials */}
-            {catalog.tags && (
-              <div className="pt-2 border-t border-slate-100 space-y-2">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                  {t('tagsLabel')}
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {catalog.tags.map((tag, idx) => (
-                    <span
-                      key={idx}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
               </div>
             )}
           </div>
@@ -1298,13 +1332,48 @@ export default function AddProductWizard() {
               <span>{t('priceAssistantTitle')}</span>
             </h2>
             <p className="text-xs text-slate-500 font-semibold">
-              Guarantees artisan dignity wage (₹100/hr) + fair trade profit margin.
+              {t('priceAssistantSubtitle')}
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             {/* Left Column: Cost, Labor & Final Price Controls */}
             <div className="space-y-5">
+              {/* Category verification card */}
+              <div className="bg-amber-50/80 border border-amber-200 rounded-3xl p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span className="text-xs font-bold text-slate-700">
+                      {t('pricingCategoryLabel')}:
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-saffron-600 text-white shadow-sm">
+                      {t(`category_${category}`) || category}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 font-medium">
+                    {t('pricingCategoryHint')}
+                  </span>
+                </div>
+                <select
+                  value={category}
+                  onChange={(e) => {
+                    setCategory(e.target.value);
+                    setPriceRecommendation(null);
+                  }}
+                  className="w-full px-3 py-2 bg-white rounded-xl border border-amber-300 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-saffron-400"
+                >
+                  <option value="metalcraft">{t('category_metalcraft')}</option>
+                  <option value="pottery">{t('category_pottery')}</option>
+                  <option value="woodwork">{t('category_woodwork')}</option>
+                  <option value="jewelry">{t('category_jewelry')}</option>
+                  <option value="textiles">{t('category_textiles')}</option>
+                  <option value="paintings">{t('category_paintings')}</option>
+                  <option value="leathercraft">{t('category_leathercraft')}</option>
+                  <option value="bamboo_craft">{t('category_bamboo_craft')}</option>
+                  <option value="handicrafts">{t('category_handicrafts')}</option>
+                </select>
+              </div>
+
               <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -1414,7 +1483,7 @@ export default function AddProductWizard() {
 
                     <div className="bg-emerald-700 text-white p-2.5 rounded-2xl shadow-sm ring-2 ring-emerald-200">
                       <div className="text-[10px] font-bold uppercase">
-                        Suggested
+                        {t('priceSuggestedTier')}
                       </div>
                       <div className="text-lg font-black">
                         ₹{priceRecommendation.suggested_price}
@@ -1439,11 +1508,11 @@ export default function AddProductWizard() {
                         <span>₹{priceRecommendation.breakdown.material}</span>
                       </div>
                       <div className="flex justify-between font-semibold text-slate-600">
-                        <span>Artisan Wage (₹100/hr):</span>
+                        <span>{t('artisanWageLabel')}:</span>
                         <span>₹{priceRecommendation.breakdown.labour}</span>
                       </div>
                       <div className="flex justify-between font-black text-emerald-800 border-t border-amber-200/60 pt-1">
-                        <span>Artisan Profit Margin:</span>
+                        <span>{t('artisanProfitMarginLabel')}:</span>
                         <span>₹{priceRecommendation.breakdown.margin}</span>
                       </div>
                     </div>
@@ -1468,10 +1537,10 @@ export default function AddProductWizard() {
                     <DollarSign className="w-6 h-6" />
                   </div>
                   <h4 className="text-sm font-bold text-slate-700">
-                    Enter details & tap Calculate Price
+                    {t('enterDetailsCalculatePrice')}
                   </h4>
                   <p className="text-xs text-slate-500 max-w-xs mx-auto">
-                    Kaarigar AI will compute fair market rates, artisan living wage, and benchmarked tiers automatically.
+                    {t('enterDetailsCalculateDesc')}
                   </p>
                 </div>
               )}
@@ -1509,7 +1578,6 @@ export default function AddProductWizard() {
               <h4 className="text-sm font-black text-slate-900 truncate">
                 {lang === 'hi' ? savedProduct.title_hi || savedProduct.title_en : savedProduct.title_en}
               </h4>
-              <p className="text-xs text-slate-500 capitalize">{savedProduct.category}</p>
               <div className="text-base font-black text-emerald-600 mt-1">
                 ₹{savedProduct.price}
               </div>

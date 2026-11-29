@@ -38,86 +38,68 @@ if (!isMock && import.meta.env.VITE_USER_POOL_ID) {
 const MOCK_STORAGE_KEY_PRODUCTS = 'kalamitra_mock_products';
 const MOCK_STORAGE_KEY_USER = 'kalamitra_mock_user';
 
-const INITIAL_MOCK_PRODUCTS = [
-  {
-    productId: 'prod-001',
-    ownerId: 'mock-artisan-101',
-    shopId: 'mock-artisan-101',
-    title_en: 'Handcrafted Patola Silk Saree',
-    title_hi: 'हस्तनिर्मित पाटोला सिल्क साड़ी',
-    description_en: 'Woven with pure natural mulberry silk and geometric double ikat heritage patterns. Takes over 25 days of dedicated artisan weaving.',
-    description_hi: 'शुद्ध रेशम और प्राकृतिक रंगों से बनी पारंपरिक पाटोला साड़ी, 25 दिनों की सूक्ष्म बुनाई से तैयार।',
-    price: 6500,
-    category: 'textiles',
-    materials: ['Mulberry Silk', 'Natural Dyes'],
-    imageUrl: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    productId: 'prod-002',
-    ownerId: 'mock-artisan-101',
-    shopId: 'mock-artisan-101',
-    title_en: 'Traditional Terracotta Clay Water Pot',
-    title_hi: 'पारंपरिक मिट्टी का मटका',
-    description_en: 'Wheel-thrown porous clay pot from organic riverbed silt. Naturally cools drinking water during warm summer seasons.',
-    description_hi: 'नदी की उपजाऊ मिट्टी से कुम्हार के चाक पर बना पारंपरिक मटका, पानी को प्राकृतिक रूप से शीतल रखता है।',
-    price: 350,
-    category: 'pottery',
-    materials: ['Riverbed Terracotta Clay'],
-    imageUrl: 'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=600&q=80',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    productId: 'prod-003',
-    ownerId: 'mock-artisan-101',
-    shopId: 'mock-artisan-101',
-    title_en: 'Engraved Brass Temple Bell',
-    title_hi: 'नक्काशीदार पीतल की घंटी',
-    description_en: 'Hand-cast solid brass bell with traditional floral engravings, producing a pure harmonic resonance for puja and home decor.',
-    description_hi: 'शुद्ध पीतल से हाथ द्वारा ढाली गई नक्काशीदार पूजा घंटी, मधुर और पवित्र ध्वनि के साथ।',
-    price: 850,
-    category: 'metalcraft',
-    materials: ['Brass', 'Copper Alloy'],
-    imageUrl: 'https://images.unsplash.com/photo-1608042314453-ae338d80c427?auto=format&fit=crop&w=600&q=80',
-    createdAt: new Date().toISOString(),
-  }
-];
+const INITIAL_MOCK_PRODUCTS = [];
 
 function getMockProducts() {
   const data = localStorage.getItem(MOCK_STORAGE_KEY_PRODUCTS);
   if (!data) {
-    localStorage.setItem(MOCK_STORAGE_KEY_PRODUCTS, JSON.stringify(INITIAL_MOCK_PRODUCTS));
-    return INITIAL_MOCK_PRODUCTS;
+    return [];
   }
-  return JSON.parse(data);
+  try {
+    return JSON.parse(data);
+  } catch {
+    return [];
+  }
 }
 
 function saveMockProducts(products) {
   localStorage.setItem(MOCK_STORAGE_KEY_PRODUCTS, JSON.stringify(products));
 }
 
-// Clear any legacy mock user on startup to prevent session confusion
+// Clear any legacy mock user and products on startup to prevent session confusion
 if (typeof window !== 'undefined') {
   try {
     localStorage.removeItem(MOCK_STORAGE_KEY_USER);
+    localStorage.removeItem(MOCK_STORAGE_KEY_PRODUCTS);
   } catch {}
 }
 
 // =============================================================================
 // AUTHENTICATION METHODS
 // =============================================================================
-export async function apiLogin(email, password) {
-  // Always sign out any previous session first so no account data leaks between artisans
+export async function apiSignOut() {
   try {
     await amplifySignOut({ global: false }).catch(() => {});
-  } catch {}
+  } catch (err) {
+    console.warn('Sign out warning:', err);
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith('CognitoIdentityServiceProvider') || k.startsWith('kalamitra_') || k.startsWith('kaarigar_'))) {
+          if (k !== 'kalamitra_lang') {
+            keysToRemove.push(k);
+          }
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+      sessionStorage.clear();
+    } catch {}
+  }
+}
+
+export async function apiLogin(email, password) {
+  // Always clean out previous session and storage first so accounts never overlap
+  await apiSignOut();
 
   let result;
   try {
     result = await amplifySignIn({ username: email, password });
   } catch (err) {
     if (err.message && /already.*signed.*in/i.test(err.message)) {
-      await amplifySignOut({ global: false }).catch(() => {});
+      await apiSignOut();
       result = await amplifySignIn({ username: email, password });
     } else {
       throw err;
@@ -131,25 +113,38 @@ export async function apiLogin(email, password) {
     throw new Error(`Sign in not complete: ${result.nextStep?.signInStep || 'Action required'}.`);
   }
 
-  const session = await fetchAuthSession();
+  const session = await fetchAuthSession({ forceRefresh: true });
   const user = await amplifyGetCurrentUser();
+  const tokenName = session.tokens?.idToken?.payload?.name;
+  if (tokenName) {
+    try { localStorage.setItem('kaarigar_user_name', tokenName); } catch {}
+  }
   return {
     ...user,
     email: user.signInDetails?.loginId || user.username || email,
     sub: session.tokens?.idToken?.payload?.sub,
+    name: tokenName || localStorage.getItem('kaarigar_user_name') || '',
   };
 }
 
-export async function apiSignUp(email, password) {
-  // Clear any existing session before new sign-up
-  try {
-    await amplifySignOut({ global: false }).catch(() => {});
-  } catch {}
+export async function apiSignUp(email, password, name = '') {
+  // Clear any existing session & stored cache before new sign-up
+  await apiSignOut();
+
+  const cleanName = (name || '').trim();
+  if (cleanName) {
+    try { localStorage.setItem('kaarigar_user_name', cleanName); } catch {}
+  }
+
+  const userAttributes = { email };
+  if (cleanName) {
+    userAttributes.name = cleanName;
+  }
 
   return await amplifySignUp({
     username: email,
     password,
-    options: { userAttributes: { email } },
+    options: { userAttributes },
   });
 }
 
@@ -157,26 +152,20 @@ export async function apiConfirmSignUp(email, code) {
   return await amplifyConfirmSignUp({ username: email, confirmationCode: code });
 }
 
-export async function apiSignOut() {
-  try {
-    await amplifySignOut({ global: false });
-  } catch (err) {
-    console.warn('Sign out warning:', err);
-  }
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem(MOCK_STORAGE_KEY_USER);
-  }
-}
-
 export async function apiGetCurrentUser() {
   try {
     const session = await fetchAuthSession();
     if (!session.tokens?.idToken) return null;
     const user = await amplifyGetCurrentUser();
+    const tokenName = session.tokens.idToken.payload.name;
+    if (tokenName) {
+      try { localStorage.setItem('kaarigar_user_name', tokenName); } catch {}
+    }
     return {
       ...user,
       email: user.signInDetails?.loginId || user.username,
       sub: session.tokens.idToken.payload.sub,
+      name: tokenName || localStorage.getItem('kaarigar_user_name') || '',
     };
   } catch {
     return null;
@@ -213,7 +202,11 @@ async function request(endpoint, options = {}) {
 
   const res = await fetch(url, {
     ...options,
-    headers: { ...headers, ...(options.headers || {}) },
+    cache: 'no-store',
+    headers: {
+      ...headers,
+      ...(options.headers || {}),
+    },
   });
 
   if (res.status === 401) {
@@ -281,13 +274,12 @@ export async function enhanceImage(key) {
   if (isMock) {
     await new Promise((resolve) => setTimeout(resolve, 500));
     return {
-      category: 'textiles',
-      quality: { brightness: 68, sharpness: 74, contrast: 62 },
+      quality: { brightness: 75, sharpness: 80, contrast: 70 },
       tips: [
         'Photo quality looks great! Lighting and craft details are clear.',
-        'High contrast against the surface highlights texture and colors.'
+        'High contrast against the surface highlights artisan craft details.'
       ],
-      rawLabels: ['Textile', 'Saree', 'Pattern', 'Fabric'],
+      rawLabels: ['Handcrafted', 'Artisan'],
     };
   }
   return request('/enhance', {
@@ -307,13 +299,6 @@ export async function generateCatalog({ transcript, language = 'hi-IN', category
       title_hi: 'पारंपरिक हस्तनिर्मित कारीगरी शिल्प',
       description_en: 'Authentic handmade creation crafted with dedication and heritage techniques passed down through generations. Beautifully textured and rich in Indian cultural tradition.',
       description_hi: 'पीढ़ियों से चली आ रही पारंपरिक कारीगरी से तैयार किया गया शुद्ध हस्तशिल्प। भारतीय संस्कृति और कला का अनुपम संगम।',
-      category: category || 'textiles',
-      materials: ['Pure Silk', 'Natural Organic Dyes', 'Fine Cotton'],
-      technique: 'Traditional Handloom Weaving',
-      craft_tradition: 'Heritage Artisan Craft',
-      care_instructions_en: 'Gently wipe with dry soft cloth or dry clean. Keep away from harsh direct sunlight.',
-      tags: ['handcrafted', 'traditional', 'artisanal', 'madeinbharat', 'authentic'],
-      seo_keywords: ['handmade indian craft', 'authentic artisan goods', 'traditional decor'],
       detected_language: language,
     };
   }
@@ -326,7 +311,7 @@ export async function generateCatalog({ transcript, language = 'hi-IN', category
 /**
  * Calls /price endpoint to compute fair-trade price range, cost breakdown, and reasoning.
  */
-export async function getPriceRecommendation({ category, materialCostInr, hoursOfWork, quantity = 1, imageKey }) {
+export async function getPriceRecommendation({ category = 'handicrafts', materialCostInr, hoursOfWork, quantity = 1, imageKey }) {
   if (isMock) {
     await new Promise((resolve) => setTimeout(resolve, 400));
     const mat = Number(materialCostInr) || 200;
@@ -358,21 +343,24 @@ export async function getPriceRecommendation({ category, materialCostInr, hoursO
   }
   return request('/price', {
     method: 'POST',
-    body: JSON.stringify({ category, materialCostInr, hoursOfWork, quantity, imageKey }),
+    body: JSON.stringify({ category: category || 'handicrafts', materialCostInr, hoursOfWork, quantity, imageKey }),
   });
 }
 export async function getProducts() {
   if (isMock) {
     return { products: getMockProducts(), count: getMockProducts().length };
   }
-  return request('/products', { method: 'GET' });
+  return request(`/products?_t=${Date.now()}`, { method: 'GET' });
 }
 
 export async function saveProduct(productData) {
+  const currentArtisanName = productData.artisanName || (typeof localStorage !== 'undefined' ? localStorage.getItem('kaarigar_user_name') : '') || '';
+  const payload = { ...productData, artisanName: currentArtisanName };
+
   if (isMock) {
     const list = getMockProducts();
     const newProd = {
-      ...productData,
+      ...payload,
       productId: 'prod-' + Date.now(),
       ownerId: 'mock-artisan-101',
       shopId: 'mock-artisan-101',
@@ -385,7 +373,7 @@ export async function saveProduct(productData) {
   }
   return request('/products', {
     method: 'POST',
-    body: JSON.stringify(productData),
+    body: JSON.stringify(payload),
   });
 }
 
@@ -401,9 +389,22 @@ export async function deleteProduct(productId) {
 export async function getShop(shopId) {
   if (isMock) {
     const list = getMockProducts();
-    return { shopId, products: list, count: list.length };
+    return { shopId, products: list, count: list.length, artisanName: 'Bharat Artisan' };
   }
   return request(`/shop/${shopId}`, { method: 'GET' });
+}
+
+export async function getMarketplaceShops() {
+  if (isMock) {
+    const list = getMockProducts();
+    return {
+      shopId: 'all',
+      shops: [],
+      products: list,
+      count: list.length,
+    };
+  }
+  return request('/shop/all', { method: 'GET' });
 }
 
 export async function submitEnquiry(enquiryData) {
@@ -418,44 +419,30 @@ export async function submitEnquiry(enquiryData) {
 
 export async function getStats() {
   if (isMock) {
-    const products = getMockProducts();
     return {
-      productsCount: products.length,
-      enquiriesCount: 1,
-      enquiries: [
-        {
-          enquiryId: 'mock-enq-1',
-          productId: products[0]?.productId || 'mock-prod-1',
-          buyerName: 'Ramesh Patel',
-          buyerContact: '9876563210',
-          message: 'Make it in red theme. Can you deliver to Jaipur by Friday?',
-          quantity: 2,
-          createdAt: new Date().toISOString(),
-          status: 'new',
-        },
-      ],
-      estimatedMinutesSaved: products.length * 15,
+      productsCount: 0,
+      enquiriesCount: 0,
+      enquiries: [],
+      estimatedMinutesSaved: 0,
       isEstimate: true,
       note: 'Based on 15 mins saved per product cataloged',
     };
   }
-  return request('/stats', { method: 'GET' });
+  return request(`/stats?_t=${Date.now()}`, { method: 'GET' });
 }
 
 export async function exportCatalogCsv() {
   if (isMock) {
     const products = getMockProducts();
     const rows = [
-      ['sku', 'title_en', 'title_hi', 'description_en', 'description_hi', 'category', 'price_inr', 'materials', 'image_url'],
+      ['sku', 'title_en', 'title_hi', 'description_en', 'description_hi', 'price_inr', 'image_url'],
       ...products.map((p) => [
         p.productId,
         p.title_en,
         p.title_hi || '',
         p.description_en || '',
         p.description_hi || '',
-        p.category || '',
         p.price,
-        (p.materials || []).join(', '),
         p.imageUrl || '',
       ]),
     ];

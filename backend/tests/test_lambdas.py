@@ -430,6 +430,53 @@ class TestShopAndEnquiryFunctions:
         assert product["imageUrl"] == "https://s3/shop-img?signed"
 
     @mock.patch("boto3.resource")
+    @mock.patch("boto3.client")
+    def test_marketplace_all_shops_listing(self, mock_boto_client, mock_boto_res):
+        mock_s3 = mock.MagicMock()
+        mock_boto_client.return_value = mock_s3
+        mock_s3.generate_presigned_url.return_value = "https://s3/all-img?signed"
+
+        mock_dynamo = mock.MagicMock()
+        mock_boto_res.return_value = mock_dynamo
+        mock_table = mock.MagicMock()
+        mock_dynamo.Table.return_value = mock_table
+        mock_table.scan.return_value = {
+            "Items": [
+                {
+                    "ownerId": "artisan-1",
+                    "shopId": "artisan-1",
+                    "artisanName": "Rukmini Devi",
+                    "productId": "p-1",
+                    "title_en": "Blue Pottery Vase",
+                    "price": Decimal("850"),
+                    "category": "pottery",
+                    "imageKey": "media/artisan-1/p-1.jpg",
+                },
+                {
+                    "ownerId": "artisan-2",
+                    "shopId": "artisan-2",
+                    "artisanName": "Kashi Weaves",
+                    "productId": "p-2",
+                    "title_en": "Silk Dupatta",
+                    "price": Decimal("2400"),
+                    "category": "textiles",
+                    "imageKey": "media/artisan-2/p-2.jpg",
+                },
+            ]
+        }
+
+        event = {"pathParameters": {"shopId": "all"}}
+        resp = shop_app.lambda_handler(event, None)
+
+        assert resp["statusCode"] == 200
+        body = json.loads(resp["body"])
+        assert body["shopId"] == "all"
+        assert len(body["shops"]) == 2
+        assert len(body["products"]) == 2
+        assert body["shops"][0]["artisanName"] in ("Rukmini Devi", "Kashi Weaves")
+
+
+    @mock.patch("boto3.resource")
     def test_public_enquiry_submission(self, mock_boto_res):
         mock_dynamo = mock.MagicMock()
         mock_boto_res.return_value = mock_dynamo

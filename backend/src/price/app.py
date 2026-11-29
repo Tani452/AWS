@@ -86,12 +86,12 @@ def lambda_handler(event, context):
         body = parse_body(event)
         validate_payload(
             body,
-            required=["category", "materialCostInr", "hoursOfWork"],
+            required=["materialCostInr", "hoursOfWork"],
         )
     except ValidationError as e:
         return error_response(e.message, status_code=400)
 
-    category = str(body["category"]).strip()
+    category = str(body.get("category") or "handicrafts").strip()
     try:
         material_cost = float(body.get("materialCostInr", 0))
         hours_of_work = float(body.get("hoursOfWork", 0))

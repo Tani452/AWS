@@ -3,13 +3,14 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { LANGUAGES } from '../i18n';
 import { Volume2, Globe, LogOut, Store } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 export default function Navbar() {
   const { lang, setLang, t, speak } = useLanguage();
   const { user, logout } = useAuth();
   const [showLangMenu, setShowLangMenu] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   // Completely isolate public storefronts: do not render artisan admin navbar on public shop URLs
   if (location.pathname.startsWith('/shop')) {
@@ -34,36 +35,46 @@ export default function Navbar() {
           </div>
         </Link>
 
-        {/* Desktop Navigation Links (visible on tablet/laptop) */}
-        {user && (
-          <nav className="hidden md:flex items-center space-x-1 lg:space-x-2">
-            <Link
-              to="/home"
-              className="px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 hover:text-indigo-950 hover:bg-amber-100 transition-colors"
-            >
-              Home
-            </Link>
-            <Link
-              to="/add-product"
-              className="px-3.5 py-2 rounded-xl text-sm font-bold text-saffron-600 hover:text-saffron-700 hover:bg-saffron-50 transition-colors flex items-center space-x-1"
-            >
-              <span>+</span>
-              <span>{t('btnBigAddProduct')}</span>
-            </Link>
-            <Link
-              to="/my-shop"
-              className="px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 hover:text-indigo-950 hover:bg-amber-100 transition-colors"
-            >
-              {t('btnBigMyShop')}
-            </Link>
-            <Link
-              to="/impact"
-              className="px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 hover:text-indigo-950 hover:bg-amber-100 transition-colors"
-            >
-              {t('impactScreen')}
-            </Link>
-          </nav>
-        )}
+        {/* Navigation Links */}
+        <div className="flex items-center space-x-2">
+          <Link
+            to="/explore"
+            className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-saffron-700 bg-amber-100/70 hover:bg-amber-200/80 border border-amber-200 transition-colors flex items-center space-x-1.5 shadow-sm active:scale-95"
+          >
+            <Store className="w-4 h-4 text-saffron-600" />
+            <span>{t('exploreShops')}</span>
+          </Link>
+
+          {user && (
+            <nav className="hidden md:flex items-center space-x-1 lg:space-x-2">
+              <Link
+                to="/home"
+                className="px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 hover:text-indigo-950 hover:bg-amber-100 transition-colors"
+              >
+                {t('navHome')}
+              </Link>
+              <Link
+                to="/add-product"
+                className="px-3.5 py-2 rounded-xl text-sm font-bold text-saffron-600 hover:text-saffron-700 hover:bg-saffron-50 transition-colors flex items-center space-x-1"
+              >
+                <span>+</span>
+                <span>{t('btnBigAddProduct')}</span>
+              </Link>
+              <Link
+                to="/my-shop"
+                className="px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 hover:text-indigo-950 hover:bg-amber-100 transition-colors"
+              >
+                {t('btnBigMyShop')}
+              </Link>
+              <Link
+                to="/impact"
+                className="px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 hover:text-indigo-950 hover:bg-amber-100 transition-colors"
+              >
+                {t('impactScreen')}
+              </Link>
+            </nav>
+          )}
+        </div>
 
         {/* Right action controls */}
         <div className="flex items-center space-x-2">
@@ -124,8 +135,7 @@ export default function Navbar() {
             <button
               onClick={async () => {
                 await logout();
-                window.location.hash = '#/auth';
-                window.location.reload();
+                navigate('/auth', { replace: true });
               }}
               title={t('logout')}
               aria-label={t('logout') || "Sign out"}

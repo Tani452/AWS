@@ -46,9 +46,7 @@ def lambda_handler(event, context):
         "title_hi",
         "description_en",
         "description_hi",
-        "category",
         "price_inr",
-        "materials",
         "image_url",
     ]
     writer.writerow(headers)
@@ -66,21 +64,13 @@ def lambda_handler(event, context):
             except Exception:
                 image_url = ""
 
-        raw_materials = item.get("materials", [])
-        if isinstance(raw_materials, list):
-            materials_str = ", ".join(str(m) for m in raw_materials)
-        else:
-            materials_str = str(raw_materials or "")
-
         row = [
             item.get("productId", ""),
             item.get("title_en", ""),
             item.get("title_hi", ""),
             item.get("description_en", ""),
             item.get("description_hi", ""),
-            item.get("category", ""),
             str(item.get("price", "")),
-            materials_str,
             image_url,
         ]
         writer.writerow(row)

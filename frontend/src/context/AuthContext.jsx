@@ -29,6 +29,7 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     setLoading(true);
+    setUser(null);
     try {
       const u = await apiLogin(email, password);
       setUser(u);
@@ -38,8 +39,8 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const signup = async (email, password) => {
-    return await apiSignUp(email, password);
+  const signup = async (email, password, name = '') => {
+    return await apiSignUp(email, password, name);
   };
 
   const verify = async (email, code) => {
@@ -54,8 +55,8 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
-    await apiSignOut();
     setUser(null);
+    await apiSignOut();
   };
 
   return (

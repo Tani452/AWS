@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useNavigate } from 'react-router-dom';
-import { KeyRound, Mail, ArrowRight, ShieldCheck, Volume2 } from 'lucide-react';
+import { KeyRound, Mail, ArrowRight, ShieldCheck, Volume2, User } from 'lucide-react';
 
 export default function AuthScreen() {
   const { user, login, signup, verify, logout } = useAuth();
@@ -10,6 +10,7 @@ export default function AuthScreen() {
   const navigate = useNavigate();
 
   const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'verify'
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -23,35 +24,32 @@ export default function AuthScreen() {
 
     const cleanEmail = email.trim();
     const cleanPassword = password;
+    const cleanName = name.trim();
 
     try {
       if (mode === 'login') {
         const loggedUser = await login(cleanEmail, cleanPassword);
         if (loggedUser) {
-          window.location.hash = '#/home';
-          window.location.reload();
+          navigate('/home', { replace: true });
         }
       } else if (mode === 'signup') {
-        const res = await signup(cleanEmail, cleanPassword);
+        const res = await signup(cleanEmail, cleanPassword, cleanName);
         // If auto-confirmed (via PreSignUp Lambda trigger) or already complete:
         if (res?.isSignUpComplete || res?.nextStep?.signUpStep === 'DONE') {
           await login(cleanEmail, cleanPassword);
-          window.location.hash = '#/home';
-          window.location.reload();
+          navigate('/home', { replace: true });
         } else if (res?.nextStep?.signUpStep === 'CONFIRM_SIGN_UP_STEP') {
           setMode('verify');
         } else {
           await login(cleanEmail, cleanPassword);
-          window.location.hash = '#/home';
-          window.location.reload();
+          navigate('/home', { replace: true });
         }
       } else if (mode === 'verify') {
         await verify(cleanEmail, code.trim());
         // Immediately sign the user in with their credentials:
         if (cleanPassword) {
           await login(cleanEmail, cleanPassword);
-          window.location.hash = '#/home';
-          window.location.reload();
+          navigate('/home', { replace: true });
         } else {
           setMode('login');
           setError('');
@@ -114,7 +112,7 @@ export default function AuthScreen() {
         {user && (
           <div className="mb-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between shadow-sm">
             <div className="text-xs text-slate-900 font-medium">
-              <span className="text-emerald-700 font-bold block">✓ Currently Signed In</span>
+              <span className="text-emerald-700 font-bold block">✓ {t('currentlySignedIn')}</span>
               <span className="truncate max-w-[160px] block font-semibold text-slate-700">{user.email || user.username || 'Artisan'}</span>
             </div>
             <div className="flex items-center space-x-2">
@@ -123,18 +121,17 @@ export default function AuthScreen() {
                 onClick={() => navigate('/home')}
                 className="px-3 py-1.5 bg-saffron-600 hover:bg-saffron-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95"
               >
-                Go to Shop →
+                {t('goToShop')}
               </button>
               <button
                 type="button"
                 onClick={async () => {
                   await logout();
                   setError('');
-                  window.location.reload();
                 }}
                 className="px-2.5 py-1.5 bg-white hover:bg-red-50 border border-slate-300 hover:border-red-300 text-slate-700 hover:text-red-700 rounded-xl text-xs font-bold transition-all active:scale-95"
               >
-                Sign Out
+                {t('logout')}
               </button>
             </div>
           </div>
@@ -151,6 +148,25 @@ export default function AuthScreen() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode !== 'verify' ? (
             <>
+              {mode === 'signup' && (
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                    {t('artisanNameLabel')}
+                  </label>
+                  <div className="relative">
+                    <User className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder={t('artisanNamePlaceholder') || "e.g. Rukmini Devi"}
+                      className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-300 focus:border-saffron-600 focus:ring-2 focus:ring-saffron-500/20 bg-white text-slate-900 text-base font-medium outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1.5">
                   {t('emailLabel')}

@@ -18,29 +18,6 @@ from common.limits import enforce_daily_limit, get_user_id
 
 MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5MB hard limit
 
-# Mapping Rekognition labels to Indian handicraft craft categories
-CRAFT_CATEGORY_MAP = {
-    "textiles": ["Textile", "Cloth", "Pattern", "Dress", "Saree", "Scarf", "Embroidery", "Clothing", "Silk", "Cotton", "Weaving", "Shawl", "Quilt"],
-    "pottery": ["Pottery", "Ceramic", "Vase", "Clay", "Earthenware", "Pot", "Jug", "Terracotta"],
-    "jewelry": ["Jewelry", "Necklace", "Bracelet", "Earring", "Gemstone", "Ornament", "Bead", "Silver", "Gold"],
-    "woodwork": ["Wood", "Carving", "Furniture", "Sculpture", "Wooden Toy", "Hardwood"],
-    "metalcraft": ["Metal", "Brass", "Bronze", "Copper", "Bell", "Idol", "Statue", "Lamp"],
-    "paintings": ["Painting", "Art", "Drawing", "Artwork", "Canvas", "Illustration"],
-    "leathercraft": ["Leather", "Footwear", "Shoe", "Bag", "Purse", "Sandal"],
-    "bamboo_craft": ["Bamboo", "Basket", "Wicker", "Cane", "Jute"],
-}
-
-
-def _guess_category(labels: list[str]) -> str:
-    """Guesses handicraft category from detected Rekognition labels."""
-    label_set = {lbl.lower() for lbl in labels}
-    for category, keywords in CRAFT_CATEGORY_MAP.items():
-        for kw in keywords:
-            if kw.lower() in label_set:
-                return category
-    return "handicrafts"
-
-
 def _generate_tips(brightness: float, sharpness: float, contrast: float) -> list[str]:
     """Generates plain, artisan-friendly tips for lighting and clarity."""
     tips = []
@@ -137,12 +114,10 @@ def lambda_handler(event, context):
     ]
 
     label_names = [lbl["name"] for lbl in labels]
-    guessed_category = _guess_category(label_names)
     tips = _generate_tips(brightness, sharpness, contrast)
 
     return success_response({
         "detectedLabels": labels,
-        "guessedCategory": guessed_category,
         "qualityScores": {
             "brightness": brightness,
             "sharpness": sharpness,
