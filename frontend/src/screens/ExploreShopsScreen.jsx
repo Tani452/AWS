@@ -14,6 +14,7 @@ import {
   Filter,
 } from 'lucide-react';
 import { getMarketplaceShops } from '../api';
+import ArtisanImage from '../components/ArtisanImage';
 
 export default function ExploreShopsScreen() {
   const { t, lang, speak } = useLanguage();
@@ -185,16 +186,14 @@ export default function ExploreShopsScreen() {
                   <div>
                     {/* Showcase Photo */}
                     <div className="relative aspect-video w-full bg-slate-100 overflow-hidden">
-                      <img
-                        src={
-                          shop.sampleImage ||
-                          'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80'
-                        }
+                      <ArtisanImage
+                        src={shop.sampleImage}
                         alt={shop.artisanName}
+                        category="handicrafts"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                      <div className="absolute bottom-3 left-3 right-3 text-white">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                      <div className="absolute bottom-3 left-3 right-3 text-white pointer-events-none z-10">
                         <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black bg-white/90 text-slate-900 shadow-sm backdrop-blur">
                           {shop.productCount} {t('itemsCount')}
                         </span>
@@ -253,15 +252,13 @@ export default function ExploreShopsScreen() {
                   >
                     <div>
                       <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-slate-100">
-                        <img
-                          src={
-                            p.imageUrl ||
-                            'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=400&q=80'
-                          }
+                        <ArtisanImage
+                          src={p.imageUrl}
                           alt={displayTitle}
+                          category={p.category}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] font-bold bg-white/95 text-emerald-800 backdrop-blur shadow-sm">
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] font-bold bg-white/95 text-emerald-800 backdrop-blur shadow-sm z-10">
                           • {t('statusPublished')}
                         </span>
                       </div>

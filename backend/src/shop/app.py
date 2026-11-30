@@ -28,8 +28,14 @@ def lambda_handler(event, context):
     media_bucket = os.environ.get("MEDIA_BUCKET", "kalamitra-media")
     table_name = os.environ.get("PRODUCTS_TABLE", "kalamitra-products")
 
+    from botocore.config import Config
+    s3_config = Config(
+        region_name=region_name,
+        signature_version="s3v4",
+        s3={"addressing_style": "virtual"},
+    )
     dynamodb = boto3.resource("dynamodb", region_name=region_name)
-    s3 = boto3.client("s3", region_name=region_name)
+    s3 = boto3.client("s3", region_name=region_name, config=s3_config)
     table = dynamodb.Table(table_name)
 
     # If browsing all shops or marketplace exploration

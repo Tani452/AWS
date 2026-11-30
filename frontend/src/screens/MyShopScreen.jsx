@@ -5,6 +5,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { getProducts, deleteProduct } from '../api';
 import { ArrowLeft, Trash2, Plus, Volume2, Share2, ExternalLink } from 'lucide-react';
 import { playProductAudio } from '../i18n';
+import ArtisanImage from '../components/ArtisanImage';
 
 export default function MyShopScreen() {
   const { t, speak, lang } = useLanguage();
@@ -162,16 +163,13 @@ export default function MyShopScreen() {
               className="bg-white rounded-3xl border border-slate-200/80 shadow-md hover:shadow-xl transition-all overflow-hidden flex flex-col justify-between"
             >
               <div className="relative h-48 bg-slate-100">
-                <img
-                  src={p.imageUrl || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80'}
+                <ArtisanImage
+                  src={p.imageUrl}
                   alt={displayTitle}
+                  category={p.category}
                   className="w-full h-full object-cover"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80';
-                  }}
                 />
-                <div className="absolute top-3 right-3 bg-indigo-950/80 backdrop-blur text-white px-3 py-1.5 rounded-full text-base font-black shadow-md">
+                <div className="absolute top-3 right-3 bg-indigo-950/80 backdrop-blur text-white px-3 py-1.5 rounded-full text-base font-black shadow-md z-10">
                   ₹{p.price}
                 </div>
               </div>

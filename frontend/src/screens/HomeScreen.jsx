@@ -21,6 +21,7 @@ import {
   User,
 } from 'lucide-react';
 import { exportCatalogCsv, getProducts, getStats } from '../api';
+import ArtisanImage from '../components/ArtisanImage';
 
 export default function HomeScreen() {
   const { t, speak, lang } = useLanguage();
@@ -306,12 +307,13 @@ export default function HomeScreen() {
                   className="bg-white rounded-3xl border border-amber-200/80 p-3 shadow-sm hover:shadow-md transition-all cursor-pointer space-y-2 group"
                 >
                   <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-slate-100">
-                    <img
-                      src={p.imageUrl || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=400&q=80'}
+                    <ArtisanImage
+                      src={p.imageUrl}
                       alt={displayTitle}
+                      category={p.category}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
-                    <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/90 text-emerald-800 backdrop-blur shadow-sm">
+                    <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/90 text-emerald-800 backdrop-blur shadow-sm z-10">
                       • {t('statusPublished')}
                     </span>
                   </div>
@@ -502,11 +504,14 @@ export default function HomeScreen() {
                       {/* Product Preview tag if matched */}
                       {matchedProduct && (
                         <div className="flex items-center space-x-3 bg-amber-50/60 p-2.5 rounded-2xl border border-amber-100">
-                          <img
-                            src={matchedProduct.imageUrl || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=120&q=80'}
-                            alt={prodTitle}
-                            className="w-10 h-10 rounded-xl object-cover border border-amber-200 shrink-0"
-                          />
+                          <div className="w-10 h-10 rounded-xl overflow-hidden border border-amber-200 shrink-0">
+                            <ArtisanImage
+                              src={matchedProduct.imageUrl}
+                              alt={prodTitle}
+                              category={matchedProduct.category}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
                           <div className="min-w-0 flex-1">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{t('interestedIn')}</span>
                             <h5 className="text-xs font-bold text-slate-900 truncate">{prodTitle}</h5>

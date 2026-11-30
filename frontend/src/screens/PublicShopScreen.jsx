@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { getShop, submitEnquiry } from '../api';
 import { MessageSquare, Check, Volume2, Share2, Sparkles, X, Globe, ShieldCheck } from 'lucide-react';
 import { playProductAudio, LANGUAGES } from '../i18n';
+import ArtisanImage from '../components/ArtisanImage';
 
 export default function PublicShopScreen() {
   const { shopId } = useParams();
@@ -236,16 +237,13 @@ export default function PublicShopScreen() {
                 className="relative h-56 bg-slate-100 cursor-pointer"
                 onClick={() => setSelectedProduct(p)}
               >
-                <img
-                  src={p.imageUrl || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80'}
+                <ArtisanImage
+                  src={p.imageUrl}
                   alt={displayTitle}
+                  category={p.category}
                   className="w-full h-full object-cover"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80';
-                  }}
                 />
-                <div className="absolute top-3 right-3 bg-saffron-600 text-white px-3.5 py-1.5 rounded-full text-base font-black shadow-md">
+                <div className="absolute top-3 right-3 bg-saffron-600 text-white px-3.5 py-1.5 rounded-full text-base font-black shadow-md z-10">
                   ₹{p.price}
                 </div>
               </div>
@@ -344,14 +342,11 @@ export default function PublicShopScreen() {
             {/* Product Image & Full Details */}
             <div className="space-y-3">
               <div className="h-44 rounded-2xl overflow-hidden bg-slate-100">
-                <img
-                  src={selectedProduct.imageUrl || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80'}
+                <ArtisanImage
+                  src={selectedProduct.imageUrl}
                   alt={selectedProduct.title_en}
+                  category={selectedProduct.category}
                   className="w-full h-full object-contain"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80';
-                  }}
                 />
               </div>
 

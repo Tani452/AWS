@@ -1,5 +1,5 @@
-// KalaMitra Service Worker for Offline PWA Support (v3)
-const CACHE_NAME = 'kalamitra-cache-v3';
+// Kaarigar Service Worker for Offline PWA Support (v4)
+const CACHE_NAME = 'kaarigar-cache-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -26,6 +26,13 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+
+  // STRICTLY only handle same-origin requests!
+  // All external requests (S3 image bucket, AWS API Gateway, Google Fonts, etc.)
+  // MUST bypass the service worker directly to the native browser network stack.
+  if (url.origin !== self.location.origin) {
+    return;
+  }
 
   // 1. Network-first for navigation requests (HTML)
   if (
@@ -64,7 +71,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Stale-while-revalidate for static icons and manifests
+  // 3. Stale-while-revalidate for local static icons and manifests
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const fetchPromise = fetch(event.request)
