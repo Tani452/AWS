@@ -19,7 +19,7 @@ from common.limits import enforce_daily_limit, get_user_id
 
 MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5MB
 
-SYSTEM_PROMPT = """You are an authentic e-commerce copywriter for the KalaMitra artisan platform.
+SYSTEM_PROMPT = """You are an authentic e-commerce copywriter for the Kaarigar artisan platform.
 Your task is to take the artisan's exact spoken or typed product description and structure it into clean, honest product titles, descriptions, and craft category.
 
 CRITICAL RULES:

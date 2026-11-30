@@ -37,13 +37,15 @@ export default function Navbar() {
 
         {/* Navigation Links */}
         <div className="flex items-center space-x-2">
-          <Link
-            to="/explore"
-            className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-saffron-700 bg-amber-100/70 hover:bg-amber-200/80 border border-amber-200 transition-colors flex items-center space-x-1.5 shadow-sm active:scale-95"
-          >
-            <Store className="w-4 h-4 text-saffron-600" />
-            <span>{t('exploreShops')}</span>
-          </Link>
+          {!user && (
+            <Link
+              to="/explore"
+              className="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-saffron-700 bg-amber-100/70 hover:bg-amber-200/80 border border-amber-200 transition-colors flex items-center space-x-1.5 shadow-sm active:scale-95"
+            >
+              <Store className="w-4 h-4 text-saffron-600" />
+              <span>{t('exploreShops')}</span>
+            </Link>
+          )}
 
           {user && (
             <nav className="hidden md:flex items-center space-x-1 lg:space-x-2">

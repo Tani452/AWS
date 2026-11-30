@@ -20,7 +20,9 @@ targets = [
     'kalamitra-ProductsFunction-0G8RoBeN1HMp',
     'kalamitra-ShopFunction-Jqlejv0uXxl3',
     'kalamitra-CatalogFunction-vwTldcAtW1Hm',
-    'kalamitra-PriceFunction-RhqG1v4ZTybg'
+    'kalamitra-PriceFunction-RhqG1v4ZTybg',
+    'kalamitra-EnquiryFunction-LOqEXpVTz8Zw',
+    'kalamitra-TtsFunction-EtW2uNNI4dBD'
 ]
 
 for fn in targets:

@@ -193,8 +193,10 @@ async function request(endpoint, options = {}) {
     throw new Error('OFFLINE: Please check your internet connection.');
   }
 
-  const headers = await getAuthHeaders();
-  if (!isMock && !headers.Authorization && !endpoint.startsWith('/shop')) {
+  const isPublicEndpoint = endpoint.startsWith('/shop') || endpoint.startsWith('/enquiry') || endpoint.startsWith('/tts');
+  const headers = isPublicEndpoint ? { 'Content-Type': 'application/json' } : await getAuthHeaders();
+
+  if (!isMock && !headers.Authorization && !isPublicEndpoint) {
     throw new Error('Your session has expired. Please log in again to continue.');
   }
 
@@ -209,7 +211,7 @@ async function request(endpoint, options = {}) {
     },
   });
 
-  if (res.status === 401) {
+  if (res.status === 401 && !isPublicEndpoint) {
     throw new Error('Your session has expired or you are not signed in. Please log in again.');
   }
 

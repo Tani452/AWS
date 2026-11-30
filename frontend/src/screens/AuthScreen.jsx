@@ -17,6 +17,13 @@ export default function AuthScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    // Whenever visiting the auth screen, clear any stale session so the user must log in or sign up fresh
+    if (user) {
+      logout().catch(console.warn);
+    }
+  }, []);
+
   const handleSubmit = async (e) => {
     e?.preventDefault?.();
     setError('');
@@ -107,35 +114,6 @@ export default function AuthScreen() {
             <span>{t('readAloud')}</span>
           </button>
         </div>
-
-        {/* Active Session Notice with Quick Action */}
-        {user && (
-          <div className="mb-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between shadow-sm">
-            <div className="text-xs text-slate-900 font-medium">
-              <span className="text-emerald-700 font-bold block">✓ {t('currentlySignedIn')}</span>
-              <span className="truncate max-w-[160px] block font-semibold text-slate-700">{user.email || user.username || 'Artisan'}</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                onClick={() => navigate('/home')}
-                className="px-3 py-1.5 bg-saffron-600 hover:bg-saffron-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95"
-              >
-                {t('goToShop')}
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  await logout();
-                  setError('');
-                }}
-                className="px-2.5 py-1.5 bg-white hover:bg-red-50 border border-slate-300 hover:border-red-300 text-slate-700 hover:text-red-700 rounded-xl text-xs font-bold transition-all active:scale-95"
-              >
-                {t('logout')}
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Error message card */}
         {error && (

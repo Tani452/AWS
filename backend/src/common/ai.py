@@ -24,22 +24,21 @@ logger.setLevel(logging.INFO)
 # In-memory per-container API key cache
 _CACHED_GEMINI_KEY: Optional[str] = None
 
-# Free-tier Flash model supporting multimodal and structured JSON output
-DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
+# Fast, reliable Gemini models supporting multimodal and structured JSON output
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_MODELS = [
-    "gemini-3.1-flash-lite",
-    "gemini-3.8-flash",
-    "gemini-flash-latest",
-    "gemini-3.1-flash-lite-preview",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
 ]
 GEMINI_ENDPOINT_TEMPLATE = (
     "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
 )
 
-# Operational limits - safe for Lambda 25s timeout
-REQUEST_TIMEOUT_SECONDS = 15
-MAX_RETRIES = 1
-INITIAL_BACKOFF_SECONDS = 1.5
+# Operational limits - safe for Lambda 25s timeout (fast failover between candidate models)
+REQUEST_TIMEOUT_SECONDS = 6
+MAX_RETRIES = 0
+INITIAL_BACKOFF_SECONDS = 0.5
 
 
 class AIError(Exception):

@@ -1387,7 +1387,10 @@ export default function AddProductWizard() {
                         type="number"
                         min="0"
                         value={materialCost}
-                        onChange={(e) => setMaterialCost(e.target.value)}
+                        onChange={(e) => {
+                          setMaterialCost(e.target.value);
+                          setPriceRecommendation(null);
+                        }}
                         className="w-full pl-8 pr-3 py-3 rounded-2xl border border-slate-200 text-lg font-black focus:border-saffron-500 outline-none"
                       />
                     </div>
@@ -1402,7 +1405,10 @@ export default function AddProductWizard() {
                       min="0.5"
                       step="0.5"
                       value={hoursWorked}
-                      onChange={(e) => setHoursWorked(e.target.value)}
+                      onChange={(e) => {
+                        setHoursWorked(e.target.value);
+                        setPriceRecommendation(null);
+                      }}
                       className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-lg font-black focus:border-saffron-500 outline-none"
                     />
                   </div>
@@ -1416,7 +1422,10 @@ export default function AddProductWizard() {
                     type="number"
                     min="1"
                     value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
+                    onChange={(e) => {
+                      setQuantity(e.target.value);
+                      setPriceRecommendation(null);
+                    }}
                     className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-lg font-black focus:border-saffron-500 outline-none"
                   />
                 </div>
@@ -1504,6 +1513,12 @@ export default function AddProductWizard() {
                   {/* Fair Breakdown Card */}
                   {priceRecommendation.breakdown && (
                     <div className="bg-amber-50/50 p-3.5 rounded-2xl text-xs space-y-1.5 border border-amber-200">
+                      {Number(quantity) > 1 && (
+                        <div className="flex justify-between font-bold text-saffron-700 pb-1.5 border-b border-amber-200 text-[11px]">
+                          <span>Per Unit (1 Piece) Cost:</span>
+                          <span className="bg-amber-200/60 px-2 py-0.5 rounded-full text-[10px]">Batch: {quantity} pcs</span>
+                        </div>
+                      )}
                       <div className="flex justify-between font-semibold text-slate-600">
                         <span>{t('materialCostLabel')}:</span>
                         <span>₹{priceRecommendation.breakdown.material}</span>
