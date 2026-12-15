@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   ChevronRight,
   Filter,
+  Star,
 } from 'lucide-react';
 import { getMarketplaceShops, translateProductTitles } from '../api';
 import ArtisanImage from '../components/ArtisanImage';
@@ -282,6 +283,12 @@ export default function ExploreShopsScreen() {
                         {p.category && (
                           <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200">
                             {t(`category_${p.category}`) || p.category}
+                          </span>
+                        )}
+                        {p.ratingCount > 0 && p.avgRating != null && (
+                          <span className="inline-flex items-center space-x-1 mt-1 ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <Star className="w-3 h-3 fill-saffron-500 text-saffron-500" />
+                            <span>{p.avgRating}/10 ({p.ratingCount})</span>
                           </span>
                         )}
                         <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">

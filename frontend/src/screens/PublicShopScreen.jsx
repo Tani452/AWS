@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { getShop, submitEnquiry, translateProductTitles } from '../api';
-import { MessageSquare, Check, Volume2, Share2, Sparkles, X, Globe, ShieldCheck, ShoppingCart, Plus, Minus, Trash2 } from 'lucide-react';
+import { MessageSquare, Check, Volume2, Share2, Sparkles, X, Globe, ShieldCheck, ShoppingCart, Plus, Minus, Trash2, Star } from 'lucide-react';
 import { playProductAudio, LANGUAGES } from '../i18n';
 import ArtisanImage from '../components/ArtisanImage';
 
@@ -334,6 +334,13 @@ export default function PublicShopScreen() {
                     {p.category && (
                       <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200">
                         {t(`category_${p.category}`) || p.category}
+                      </span>
+                    )}
+                    {p.ratingCount > 0 && p.avgRating != null && (
+                      <span className="inline-flex items-center space-x-1 mt-1 ml-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        <Star className="w-3 h-3 fill-saffron-500 text-saffron-500" />
+                        <span>{p.avgRating} / 10</span>
+                        <span className="text-emerald-600 font-semibold">({p.ratingCount})</span>
                       </span>
                     )}
                   </div>

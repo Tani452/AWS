@@ -2,7 +2,7 @@
 import os
 import sys
 import boto3
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Key, Attr
 
 # Add parent dir to sys.path so 'common' package can be imported
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -10,6 +10,55 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from common.http import error_response, success_response
 
 PRESIGNED_GET_EXPIRY = 3600  # 1 hour
+
+
+def _attach_product_ratings(products_list, enquiries_table, single_shop_id=None):
+    """Computes average rating (out of 10) per product from buyer feedbacks.
+    When a buyer buys multiple products and rates them collectively, each product receives that rating."""
+    if not products_list:
+        return
+    try:
+        if single_shop_id:
+            fb_resp = enquiries_table.query(
+                KeyConditionExpression=Key("shopId").eq(single_shop_id),
+                FilterExpression=Attr("recordType").eq("feedback"),
+            )
+        else:
+            fb_resp = enquiries_table.scan(
+                FilterExpression=Attr("recordType").eq("feedback"),
+            )
+        fb_items = fb_resp.get("Items", [])
+    except Exception as e:
+        print(f"Rating lookup notice: {e}")
+        return
+
+    for p in products_list:
+        p_shop = p.get("shopId", "")
+        t_en = str(p.get("title_en", "")).strip().lower()
+        t_hi = str(p.get("title_hi", "")).strip().lower()
+        ratings = []
+        for fb in fb_items:
+            if str(fb.get("shopId", "")) != p_shop:
+                continue
+            prod_str = str(fb.get("productName", ""))
+            selected = [s.strip().lower() for s in prod_str.split(",") if s.strip()]
+            matched = any(
+                s == t_en or s == t_hi or (s and t_en and (s in t_en or t_en in s))
+                for s in selected
+            )
+            if matched:
+                try:
+                    r_val = float(fb.get("rating", 0))
+                    if 1 <= r_val <= 10:
+                        ratings.append(r_val)
+                except (ValueError, TypeError):
+                    pass
+        if ratings:
+            p["avgRating"] = round(sum(ratings) / len(ratings), 1)
+            p["ratingCount"] = len(ratings)
+        else:
+            p["avgRating"] = None
+            p["ratingCount"] = 0
 
 
 def lambda_handler(event, context):
@@ -27,6 +76,7 @@ def lambda_handler(event, context):
     region_name = os.environ.get("AWS_REGION_NAME", "ap-southeast-2")
     media_bucket = os.environ.get("MEDIA_BUCKET", "kalamitra-media")
     table_name = os.environ.get("PRODUCTS_TABLE", "kalamitra-products")
+    enquiries_table_name = os.environ.get("ENQUIRIES_TABLE", "kalamitra-enquiries")
 
     from botocore.config import Config
     s3_config = Config(
@@ -37,6 +87,7 @@ def lambda_handler(event, context):
     dynamodb = boto3.resource("dynamodb", region_name=region_name)
     s3 = boto3.client("s3", region_name=region_name, config=s3_config)
     table = dynamodb.Table(table_name)
+    enquiries_table = dynamodb.Table(enquiries_table_name)
 
     # If browsing all shops or marketplace exploration
     if shop_id in ("all", "explore", "marketplace"):
@@ -101,6 +152,7 @@ def lambda_handler(event, context):
                 shops_map[p_owner]["artisanName"] = artisan_name
 
         shops_list = list(shops_map.values())
+        _attach_product_ratings(all_products, enquiries_table)
 
         return success_response({
             "shopId": shop_id,
@@ -155,6 +207,8 @@ def lambda_handler(event, context):
                 p_data[k] = v
 
         public_products.append(p_data)
+
+    _attach_product_ratings(public_products, enquiries_table, single_shop_id=shop_id)
 
     return success_response({
         "shopId": shop_id,
