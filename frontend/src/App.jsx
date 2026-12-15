@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
@@ -36,102 +36,80 @@ function AppContent() {
   const { stopAllAudio } = useLanguage();
   const isBuyerStorefront = location.pathname.startsWith('/shop') || location.pathname.startsWith('/feedback/');
 
-  const lastLocationRef = useRef(location);
-  const [prevLocation, setPrevLocation] = useState(null);
-
   useEffect(() => {
     stopAllAudio();
     window.scrollTo(0, 0);
-    if (lastLocationRef.current.pathname !== location.pathname) {
-      setPrevLocation(lastLocationRef.current);
-      lastLocationRef.current = location;
-      const timer = setTimeout(() => setPrevLocation(null), 340);
-      return () => clearTimeout(timer);
-    }
-    lastLocationRef.current = location;
   }, [location.pathname, stopAllAudio]);
-
-  const renderRoutes = (loc) => (
-    <Routes location={loc}>
-      <Route path="/" element={<WelcomeScreen />} />
-      <Route path="/auth" element={<AuthScreen />} />
-      <Route
-        path="/home"
-        element={
-          <ProtectedRoute>
-            <HomeScreen />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/add-product"
-        element={
-          <ProtectedRoute>
-            <AddProductWizard />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/my-shop"
-        element={
-          <ProtectedRoute>
-            <MyShopScreen />
-          </ProtectedRoute>
-        }
-      />
-      {/* Public Shop route: accessible without login */}
-      <Route path="/shop/:shopId" element={<PublicShopScreen />} />
-      {/* Public Marketplace / Explore All Shops: accessible without login */}
-      <Route path="/explore" element={<ExploreShopsScreen />} />
-      <Route
-        path="/impact"
-        element={
-          <ProtectedRoute>
-            <ImpactScreen />
-          </ProtectedRoute>
-        }
-      />
-      {/* Public Buyer Feedback Form: accessible without login */}
-      <Route path="/feedback/:shopId" element={<FeedbackFormScreen />} />
-      <Route
-        path="/feedbacks"
-        element={
-          <ProtectedRoute allowGovernment>
-            <FeedbacksScreen />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/inquiries"
-        element={
-          <ProtectedRoute>
-            <InquiriesScreen />
-          </ProtectedRoute>
-        }
-      />
-      {/* Fallback route */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
 
   return (
     <div className="min-h-screen bg-amber-50 flex flex-col font-sans">
       {!isBuyerStorefront && <Navbar />}
       <OfflineBanner />
-      <main className="flex-1 relative overflow-x-hidden">
-        {prevLocation && (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 z-0 bg-amber-50 pointer-events-none select-none overflow-hidden"
-          >
-            {renderRoutes(prevLocation)}
-          </div>
-        )}
+      <main className="flex-1 overflow-x-hidden">
         <div
           key={location.pathname}
-          className={`relative z-10 bg-amber-50 min-h-full ${prevLocation ? 'animate-page-slide-ltr shadow-2xl' : ''}`}
+          className="bg-amber-50 min-h-full animate-page-slide-rtl"
         >
-          {renderRoutes(location)}
+          <Routes>
+            <Route path="/" element={<WelcomeScreen />} />
+            <Route path="/auth" element={<AuthScreen />} />
+            <Route
+              path="/home"
+              element={
+                <ProtectedRoute>
+                  <HomeScreen />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/add-product"
+              element={
+                <ProtectedRoute>
+                  <AddProductWizard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/my-shop"
+              element={
+                <ProtectedRoute>
+                  <MyShopScreen />
+                </ProtectedRoute>
+              }
+            />
+            {/* Public Shop route: accessible without login */}
+            <Route path="/shop/:shopId" element={<PublicShopScreen />} />
+            {/* Public Marketplace / Explore All Shops: accessible without login */}
+            <Route path="/explore" element={<ExploreShopsScreen />} />
+            <Route
+              path="/impact"
+              element={
+                <ProtectedRoute>
+                  <ImpactScreen />
+                </ProtectedRoute>
+              }
+            />
+            {/* Public Buyer Feedback Form: accessible without login */}
+            <Route path="/feedback/:shopId" element={<FeedbackFormScreen />} />
+            <Route
+              path="/feedbacks"
+              element={
+                <ProtectedRoute allowGovernment>
+                  <FeedbacksScreen />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/inquiries"
+              element={
+                <ProtectedRoute>
+                  <InquiriesScreen />
+                </ProtectedRoute>
+              }
+            />
+            {/* Fallback route */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         </div>
       </main>
     </div>

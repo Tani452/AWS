@@ -55,16 +55,16 @@
   }
 }
 
-@keyframes pageSlideLeftToRight {
+@keyframes pageSlideRightToLeft {
   from {
-    transform: translateX(-100%);
+    transform: translateX(100%);
   }
   to {
     transform: translateX(0);
   }
 }
 
-.animate-page-slide-ltr {
-  animation: pageSlideLeftToRight 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.animate-page-slide-rtl {
+  animation: pageSlideRightToLeft 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
