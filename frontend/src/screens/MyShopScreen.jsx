@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { getProducts, deleteProduct } from '../api';
+import { getProducts, deleteProduct, translateProductTitles } from '../api';
 import { ArrowLeft, Trash2, Plus, Volume2, Share2, ExternalLink } from 'lucide-react';
 import { playProductAudio } from '../i18n';
 import ArtisanImage from '../components/ArtisanImage';
@@ -14,7 +14,20 @@ export default function MyShopScreen() {
   const location = useLocation();
 
   const [products, setProducts] = useState([]);
+  const [translatedTitles, setTranslatedTitles] = useState({});
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (lang === 'en' || products.length === 0) {
+      setTranslatedTitles({});
+      return;
+    }
+    let active = true;
+    translateProductTitles(products, lang).then((tr) => {
+      if (active) setTranslatedTitles(tr);
+    });
+    return () => { active = false; };
+  }, [lang, products]);
   const [deletingId, setDeletingId] = useState(null);
 
   const shopId = user?.sub || user?.userId || 'my-shop';
@@ -152,7 +165,7 @@ export default function MyShopScreen() {
         {products.map((p) => {
           const displayTitle = lang === 'en'
             ? (p.title_en || p.title_hi)
-            : (p['title_' + lang] || p.title_regional || p.title_hi || p.title_en);
+            : (translatedTitles[p.productId] || p['title_' + lang] || p.title_regional || p.title_hi || p.title_en);
           const displayDesc = lang === 'en'
             ? (p.description_en || p.description_hi)
             : (p['description_' + lang] || p.description_regional || p.description_hi || p.description_en);

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
-import { getShop, submitEnquiry } from '../api';
+import { getShop, submitEnquiry, translateProductTitles } from '../api';
 import { MessageSquare, Check, Volume2, Share2, Sparkles, X, Globe, ShieldCheck, ShoppingCart, Plus, Minus, Trash2 } from 'lucide-react';
 import { playProductAudio, LANGUAGES } from '../i18n';
 import ArtisanImage from '../components/ArtisanImage';
@@ -11,7 +11,20 @@ export default function PublicShopScreen() {
   const { t, lang, setLang, speak } = useLanguage();
 
   const [products, setProducts] = useState([]);
+  const [translatedTitles, setTranslatedTitles] = useState({});
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (lang === 'en' || products.length === 0) {
+      setTranslatedTitles({});
+      return;
+    }
+    let active = true;
+    translateProductTitles(products, lang).then((tr) => {
+      if (active) setTranslatedTitles(tr);
+    });
+    return () => { active = false; };
+  }, [lang, products]);
   const [showLangMenu, setShowLangMenu] = useState(false);
 
   // Selected product for detail & enquiry modal
@@ -284,7 +297,7 @@ export default function PublicShopScreen() {
         {products.map((p) => {
           const displayTitle = lang === 'en'
             ? (p.title_en || p.title_hi)
-            : (p['title_' + lang] || p.title_regional || p.title_hi || p.title_en);
+            : (translatedTitles[p.productId] || p['title_' + lang] || p.title_regional || p.title_hi || p.title_en);
           const displayDesc = lang === 'en'
             ? (p.description_en || p.description_hi)
             : (p['description_' + lang] || p.description_regional || p.description_hi || p.description_en);

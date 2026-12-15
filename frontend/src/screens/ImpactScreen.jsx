@@ -100,38 +100,8 @@ export default function ImpactScreen() {
         </div>
       </div>
 
-      {/* Export & Highlights Row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {/* B2B / Marketplace CSV Export Button */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4 flex flex-col justify-between">
-          <div className="space-y-2">
-            <div className="flex items-center space-x-2 text-indigo-950 font-black text-lg">
-              <Download className="w-6 h-6 text-saffron-600" />
-              <span>{t('b2bExportTitle')}</span>
-            </div>
-            <p className="text-xs text-slate-500 font-medium leading-relaxed">
-              {t('b2bExportDesc')}
-            </p>
-          </div>
-          <button
-            onClick={handleExport}
-            disabled={exporting}
-            className="w-full min-h-[54px] bg-saffron-600 hover:bg-saffron-700 active:scale-[0.98] text-white font-bold rounded-2xl flex items-center justify-center space-x-2 transition-transform shadow-sm disabled:opacity-50"
-          >
-            {exportSuccess ? (
-              <>
-                <Check className="w-5 h-5 text-emerald-400" />
-                <span>{t('downloadedSuccess')}</span>
-              </>
-            ) : (
-              <>
-                <Download className="w-5 h-5" />
-                <span>{exporting ? t('generatingCsv') : t('exportCatalog')}</span>
-              </>
-            )}
-          </button>
-        </div>
-
+      {/* Highlights Row */}
+      <div className="grid grid-cols-1 gap-5">
         {/* Bharat Impact Highlights Card */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-center space-x-2 text-indigo-900 font-extrabold text-lg">
@@ -155,61 +125,6 @@ export default function ImpactScreen() {
         </div>
       </div>
 
-      {/* Customer Inquiries Section */}
-      {stats.enquiries && stats.enquiries.length > 0 && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2 text-indigo-950 font-black text-lg">
-              <MessageSquare className="w-5 h-5 text-saffron-600" />
-              <span>{t('viewEnquiries') || 'Recent Buyer Inquiries'}</span>
-            </div>
-            <span className="text-xs font-bold bg-amber-100 text-saffron-800 px-3 py-1 rounded-full">
-              {stats.enquiries.length} Inquiries
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {stats.enquiries.map((enq) => {
-              const cleanPhone = (enq.buyerContact || '').replace(/[^0-9]/g, '');
-              const waPhone = cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone;
-              const waUrl = `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(`Namaste ${enq.buyerName || 'ji'}! Thank you for inquiring on Kaarigar regarding "${enq.message}".`)}`;
-
-              return (
-                <div key={enq.enquiryId || enq.createdAt} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-left">
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-                    <span className="text-sm font-black text-slate-900">{enq.buyerName}</span>
-                    <span className="text-slate-500 font-normal">{enq.createdAt ? new Date(enq.createdAt).toLocaleDateString('en-IN') : ''}</span>
-                  </div>
-                  <div className="text-xs text-slate-600 font-medium">📞 {enq.buyerContact} • Qty: {enq.quantity || 1}</div>
-                  <p className="text-xs text-slate-700 italic bg-white p-2.5 rounded-xl border border-slate-200">
-                    "{enq.message}"
-                  </p>
-                  <div className="flex items-center space-x-2 pt-1">
-                    <a
-                      href={waUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center space-x-1 shadow-sm"
-                    >
-                      <Share2 className="w-3.5 h-3.5" />
-                      <span>{t('replyOnWhatsApp') || 'WhatsApp'}</span>
-                    </a>
-                    {enq.buyerContact && (
-                      <a
-                        href={`tel:${enq.buyerContact}`}
-                        className="px-4 py-2 bg-white border border-slate-300 text-slate-800 rounded-xl text-xs font-bold flex items-center space-x-1"
-                      >
-                        <Phone className="w-3.5 h-3.5" />
-                        <span>{t('callBuyer') || 'Call'}</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

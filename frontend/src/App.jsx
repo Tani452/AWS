@@ -14,9 +14,11 @@ import PublicShopScreen from './screens/PublicShopScreen';
 import ImpactScreen from './screens/ImpactScreen';
 import ExploreShopsScreen from './screens/ExploreShopsScreen';
 import InquiriesScreen from './screens/InquiriesScreen';
+import FeedbackFormScreen from './screens/FeedbackFormScreen';
+import FeedbacksScreen from './screens/FeedbacksScreen';
 
-function ProtectedRoute({ children }) {
-  const { user, loading } = useAuth();
+function ProtectedRoute({ children, allowGovernment = false }) {
+  const { user, isGovernment, loading } = useAuth();
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-amber-50">
@@ -24,13 +26,15 @@ function ProtectedRoute({ children }) {
       </div>
     );
   }
-  return user ? children : <Navigate to="/auth" replace />;
+  if (!user) return <Navigate to="/auth" replace />;
+  if (isGovernment && !allowGovernment) return <Navigate to="/feedbacks" replace />;
+  return children;
 }
 
 function AppContent() {
   const location = useLocation();
   const { stopAllAudio } = useLanguage();
-  const isBuyerStorefront = location.pathname.startsWith('/shop');
+  const isBuyerStorefront = location.pathname.startsWith('/shop') || location.pathname.startsWith('/feedback/');
 
   useEffect(() => {
     stopAllAudio();
@@ -77,6 +81,16 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <ImpactScreen />
+              </ProtectedRoute>
+            }
+          />
+          {/* Public Buyer Feedback Form: accessible without login */}
+          <Route path="/feedback/:shopId" element={<FeedbackFormScreen />} />
+          <Route
+            path="/feedbacks"
+            element={
+              <ProtectedRoute allowGovernment>
+                <FeedbacksScreen />
               </ProtectedRoute>
             }
           />

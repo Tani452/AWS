@@ -62,6 +62,54 @@ def lambda_handler(event, context):
         except Exception as e:
             return error_response(f"Failed to save note: {str(e)}", status_code=500)
 
+    # 1c. Handle public buyer feedback + payment proof submission
+    if body.get("action") == "submitFeedback":
+        shop_id = str(body.get("shopId", "")).strip()
+        buyer_name = str(body.get("buyerName", "")).strip()[:100]
+        buyer_phone = str(body.get("buyerPhone", "")).strip()[:50]
+        product_name = str(body.get("productName", "")).strip()[:150]
+        feedback_text = str(body.get("feedback", "")).strip()[:1000]
+        payment_image = str(body.get("paymentImageDataUrl", "")).strip()
+        if len(payment_image) > 320000:
+            return error_response("Payment image is too large. Please upload a smaller image.", status_code=400)
+        try:
+            qty = max(1, min(10000, int(body.get("quantity", 1))))
+        except (ValueError, TypeError):
+            qty = 1
+        try:
+            rating = max(1, min(10, int(body.get("rating", 10))))
+        except (ValueError, TypeError):
+            rating = 10
+        try:
+            total_amount = round(max(0.0, float(body.get("totalAmount", 0))), 2)
+        except (ValueError, TypeError):
+            total_amount = 0.0
+
+        if not shop_id or not buyer_name or not buyer_phone or not product_name:
+            return error_response("Name, phone, product name, and shopId are required", status_code=400)
+
+        fb_id = f"fb-{uuid.uuid4()}"
+        now_iso = datetime.now(timezone.utc).isoformat()
+        fb_item = {
+            "shopId": shop_id,
+            "enquiryId": fb_id,
+            "recordType": "feedback",
+            "buyerName": buyer_name,
+            "buyerPhone": buyer_phone,
+            "productName": product_name,
+            "quantity": qty,
+            "rating": rating,
+            "totalAmount": str(total_amount),
+            "feedback": feedback_text,
+            "paymentImageDataUrl": payment_image,
+            "createdAt": now_iso,
+        }
+        try:
+            table.put_item(Item=fb_item)
+            return success_response({"ok": True, "feedbackId": fb_id}, status_code=201)
+        except Exception as e:
+            return error_response(f"Failed to save feedback: {str(e)}", status_code=500)
+
     # 2. Input validation and length capping
     try:
         validate_payload(

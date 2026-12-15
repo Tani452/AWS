@@ -69,8 +69,12 @@ export function AuthProvider({ children }) {
     await apiSignOut();
   };
 
+  const isGovernment =
+    (user?.email || '').toLowerCase() === 'government_incharge1@example.com' ||
+    (user?.userId || user?.sub) === '690e94f8-4051-7090-91b1-99e0389461f6';
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, verify, forgotPassword, confirmForgotPassword, logout }}>
+    <AuthContext.Provider value={{ user, isGovernment, loading, login, signup, verify, forgotPassword, confirmForgotPassword, logout }}>
       {children}
     </AuthContext.Provider>
   );

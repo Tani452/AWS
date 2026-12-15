@@ -13,7 +13,7 @@ import {
   ChevronRight,
   Filter,
 } from 'lucide-react';
-import { getMarketplaceShops } from '../api';
+import { getMarketplaceShops, translateProductTitles } from '../api';
 import ArtisanImage from '../components/ArtisanImage';
 
 export default function ExploreShopsScreen() {
@@ -22,7 +22,20 @@ export default function ExploreShopsScreen() {
 
   const [shops, setShops] = useState([]);
   const [products, setProducts] = useState([]);
+  const [translatedTitles, setTranslatedTitles] = useState({});
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (lang === 'en' || products.length === 0) {
+      setTranslatedTitles({});
+      return;
+    }
+    let active = true;
+    translateProductTitles(products, lang).then((tr) => {
+      if (active) setTranslatedTitles(tr);
+    });
+    return () => { active = false; };
+  }, [lang, products]);
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState('shops'); // 'shops' | 'products'
 
@@ -241,8 +254,8 @@ export default function ExploreShopsScreen() {
               {filteredProducts.map((p) => {
                 const displayTitle =
                   lang === 'en'
-                    ? p.title_en || p.title_hi
-                    : p['title_' + lang] || p.title_regional || p.title_hi || p.title_en;
+                    ? (p.title_en || p.title_hi)
+                    : (translatedTitles[p.productId] || p['title_' + lang] || p.title_regional || p.title_hi || p.title_en);
 
                 return (
                   <div

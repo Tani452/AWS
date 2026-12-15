@@ -20,7 +20,7 @@ import {
   Clock,
   User,
 } from 'lucide-react';
-import { exportCatalogCsv, getProducts, getStats } from '../api';
+import { getProducts, getStats, translateProductTitles } from '../api';
 import ArtisanImage from '../components/ArtisanImage';
 
 export default function HomeScreen() {
@@ -30,8 +30,22 @@ export default function HomeScreen() {
   const location = useLocation();
 
   const [copied, setCopied] = useState(false);
+  const [feedbackCopied, setFeedbackCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [products, setProducts] = useState([]);
+  const [translatedTitles, setTranslatedTitles] = useState({});
+
+  useEffect(() => {
+    if (lang === 'en' || products.length === 0) {
+      setTranslatedTitles({});
+      return;
+    }
+    let active = true;
+    translateProductTitles(products.slice(0, 4), lang).then((tr) => {
+      if (active) setTranslatedTitles(tr);
+    });
+    return () => { active = false; };
+  }, [lang, products]);
   const [stats, setStats] = useState({ productsCount: 0, enquiriesCount: 0, enquiries: [] });
   const [showEnquiriesModal, setShowEnquiriesModal] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -298,7 +312,7 @@ export default function HomeScreen() {
             {products.slice(0, 4).map((p) => {
               const displayTitle = lang === 'en'
                 ? (p.title_en || p.title_hi)
-                : (p['title_' + lang] || p.title_regional || p.title_hi || p.title_en);
+                : (translatedTitles[p.productId] || p['title_' + lang] || p.title_regional || p.title_hi || p.title_en);
 
               return (
                 <div
@@ -359,22 +373,27 @@ export default function HomeScreen() {
           </div>
         </button>
 
-        {/* Export Catalog (CSV) */}
+        {/* Share Buyer Feedback Form Link */}
         <button
-          onClick={handleExport}
-          disabled={exporting}
+          onClick={() => {
+            const shopId = user?.sub || user?.userId || 'my-shop';
+            const fbUrl = `${window.location.origin}/#/feedback/${shopId}`;
+            navigator.clipboard?.writeText(fbUrl).catch(() => {});
+            setFeedbackCopied(true);
+            setTimeout(() => setFeedbackCopied(false), 2500);
+          }}
           className="w-full min-h-[58px] bg-white border border-amber-200 hover:border-amber-300 active:bg-amber-50 rounded-2xl p-4 flex items-center justify-between text-left shadow-sm active:scale-[0.99] transition-all"
         >
           <div className="flex items-center space-x-3.5">
             <div className="w-10 h-10 rounded-xl bg-amber-100 text-saffron-700 flex items-center justify-center flex-shrink-0">
-              <Download className="w-5 h-5" />
+              {feedbackCopied ? <Check className="w-5 h-5 text-emerald-600" /> : <MessageSquare className="w-5 h-5" />}
             </div>
             <div>
               <span className="font-extrabold text-slate-800 text-sm block">
-                {t('exportCatalog')}
+                Share Buyer Feedback Form
               </span>
-              <span className="text-xs text-slate-500 font-medium block">
-                {exporting ? t('generatingCsv') : t('csvFormatB2b')}
+              <span className="text-xs text-slate-500 font-medium block truncate max-w-[200px]">
+                {feedbackCopied ? 'Feedback link copied!' : 'Tap to copy link for buyer'}
               </span>
             </div>
           </div>

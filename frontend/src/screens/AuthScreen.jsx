@@ -38,13 +38,14 @@ export default function AuthScreen() {
     const cleanPhone = phone.trim();
 
     try {
-      if (mode === 'login') {
-        if (cleanPhone) {
-          try { localStorage.setItem('kaarigar_user_phone', cleanPhone); } catch {}
+      if (mode === 'login' || mode === 'gov_login') {
+        if (mode === 'login' && cleanPhone) {
+          try { localStorage.setItem('kaarigar_user_phone', cleanPhone); } catch { }
         }
         const loggedUser = await login(cleanEmail, cleanPassword);
         if (loggedUser) {
-          navigate('/home', { replace: true });
+          const isGov = cleanEmail.toLowerCase() === 'government_incharge1@example.com';
+          navigate(isGov ? '/feedbacks' : '/home', { replace: true });
         }
       } else if (mode === 'signup') {
         const res = await signup(cleanEmail, cleanPassword, cleanName, cleanPhone);
@@ -89,7 +90,7 @@ export default function AuthScreen() {
           await login(cleanEmail, cleanPassword);
           navigate('/home', { replace: true });
           return;
-        } catch {}
+        } catch { }
       }
       setError(err.message || 'Authentication failed. Please check your credentials and try again.');
     } finally {
@@ -101,24 +102,30 @@ export default function AuthScreen() {
     <div className="mobile-container p-6 flex flex-col justify-between max-w-md md:max-w-xl mx-auto my-6 bg-white/80 backdrop-blur rounded-3xl border border-amber-200/80 shadow-xl">
       <div>
         {/* Header tabs */}
-        <div className="flex bg-slate-200/80 p-1.5 rounded-2xl mb-6">
+        <div className="flex bg-slate-200/80 p-1.5 rounded-2xl mb-6 gap-1">
           <button
             type="button"
-            onClick={() => { setMode('login'); setError(''); }}
-            className={`flex-1 py-3 text-center rounded-xl font-bold text-base transition-all ${
-              mode === 'login' ? 'bg-white text-indigo-900 shadow-sm' : 'text-slate-600'
-            }`}
+            onClick={() => { setMode('login'); setError(''); setInfoMessage(''); }}
+            className={`flex-1 py-2.5 text-center rounded-xl font-bold text-xs sm:text-sm transition-all ${mode === 'login' ? 'bg-white text-indigo-900 shadow-sm' : 'text-slate-600'
+              }`}
           >
             {t('login')}
           </button>
           <button
             type="button"
-            onClick={() => { setMode('signup'); setError(''); }}
-            className={`flex-1 py-3 text-center rounded-xl font-bold text-base transition-all ${
-              mode === 'signup' ? 'bg-white text-indigo-900 shadow-sm' : 'text-slate-600'
-            }`}
+            onClick={() => { setMode('signup'); setError(''); setInfoMessage(''); }}
+            className={`flex-1 py-2.5 text-center rounded-xl font-bold text-xs sm:text-sm transition-all ${mode === 'signup' ? 'bg-white text-indigo-900 shadow-sm' : 'text-slate-600'
+              }`}
           >
             {t('signup')}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMode('gov_login'); setError(''); setInfoMessage(''); }}
+            className={`flex-1 py-2.5 text-center rounded-xl font-bold text-xs sm:text-sm transition-all ${mode === 'gov_login' ? 'bg-indigo-900 text-white shadow-sm' : 'text-slate-600'
+              }`}
+          >
+            {t('governmentTab')}
           </button>
         </div>
 
@@ -175,7 +182,7 @@ export default function AuthScreen() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="artisan@email.com"
+                    placeholder={mode === 'gov_login' ? 'government@email.com' : 'artisan@email.com'}
                     className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-300 focus:border-saffron-600 focus:ring-2 focus:ring-saffron-500/20 bg-white text-slate-900 text-base font-medium outline-none"
                   />
                 </div>
@@ -252,27 +259,29 @@ export default function AuthScreen() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="artisan@email.com"
+                    placeholder={mode === 'gov_login' ? 'government@email.com' : 'artisan@email.com'}
                     className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-300 focus:border-saffron-600 focus:ring-2 focus:ring-saffron-500/20 bg-white text-slate-900 text-base font-medium outline-none"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                  Phone Number
-                </label>
-                <div className="relative">
-                  <Phone className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+91 98765 43210"
-                    className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-300 focus:border-saffron-600 focus:ring-2 focus:ring-saffron-500/20 bg-white text-slate-900 text-base font-medium outline-none"
-                  />
+              {mode === 'signup' && (
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                    Phone Number
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+91 98765 43210"
+                      className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-300 focus:border-saffron-600 focus:ring-2 focus:ring-saffron-500/20 bg-white text-slate-900 text-base font-medium outline-none"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
@@ -333,14 +342,16 @@ export default function AuthScreen() {
                 {loading
                   ? '...'
                   : mode === 'forgot'
-                  ? 'Send OTP'
-                  : mode === 'forgot_confirm'
-                  ? 'Reset Password'
-                  : mode === 'verify'
-                  ? t('verifyCodeBtn')
-                  : mode === 'login'
-                  ? t('submitLogin')
-                  : t('submitSignup')}
+                    ? 'Send OTP'
+                    : mode === 'forgot_confirm'
+                      ? 'Reset Password'
+                      : mode === 'verify'
+                        ? t('verifyCodeBtn')
+                        : mode === 'gov_login'
+                          ? t('governmentSignIn')
+                          : mode === 'login'
+                            ? t('submitLogin')
+                          : t('submitSignup')}
               </span>
               <ArrowRight className="w-5 h-5" />
             </button>

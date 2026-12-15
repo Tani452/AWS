@@ -453,6 +453,16 @@ export async function saveEnquiryNote(shopId, enquiryId, artisanNote) {
   });
 }
 
+export async function submitBuyerFeedback(feedbackData) {
+  if (isMock) {
+    return { ok: true, feedbackId: 'fb-' + Date.now() };
+  }
+  return request('/enquiry', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'submitFeedback', ...feedbackData }),
+  });
+}
+
 export async function getStats() {
   if (isMock) {
     return {
@@ -465,6 +475,47 @@ export async function getStats() {
     };
   }
   return request(`/stats?_t=${Date.now()}`, { method: 'GET' });
+}
+
+export async function translateProductTitles(products, targetLang) {
+  if (!products?.length || !targetLang || targetLang === 'en' || isMock) return {};
+  const result = {};
+  const toTranslate = [];
+  for (const p of products) {
+    if (p[`title_${targetLang}`]) {
+      result[p.productId] = p[`title_${targetLang}`];
+      continue;
+    }
+    const cacheKey = `kaarigar_tr_${targetLang}_${p.productId}`;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        result[p.productId] = cached;
+        continue;
+      }
+    } catch {}
+    const sourceTitle = p.title_en || p.title_hi || '';
+    if (sourceTitle) {
+      toTranslate.push({ id: p.productId, title: sourceTitle });
+    }
+  }
+  if (toTranslate.length === 0) return result;
+  try {
+    const res = await request('/tts', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'translate', targetLang, items: toTranslate }),
+    });
+    const tr = res?.translations || {};
+    for (const [id, val] of Object.entries(tr)) {
+      if (val) {
+        result[id] = val;
+        try { localStorage.setItem(`kaarigar_tr_${targetLang}_${id}`, val); } catch {}
+      }
+    }
+  } catch (err) {
+    console.warn('Title translation notice:', err);
+  }
+  return result;
 }
 
 export async function exportCatalogCsv() {
