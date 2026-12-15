@@ -6,6 +6,8 @@ import {
   signIn as amplifySignIn,
   signUp as amplifySignUp,
   confirmSignUp as amplifyConfirmSignUp,
+  resetPassword as amplifyResetPassword,
+  confirmResetPassword as amplifyConfirmResetPassword,
   signOut as amplifySignOut,
   getCurrentUser as amplifyGetCurrentUser,
   fetchAuthSession,
@@ -127,7 +129,7 @@ export async function apiLogin(email, password) {
   };
 }
 
-export async function apiSignUp(email, password, name = '') {
+export async function apiSignUp(email, password, name = '', phone = '') {
   // Clear any existing session & stored cache before new sign-up
   await apiSignOut();
 
@@ -136,9 +138,19 @@ export async function apiSignUp(email, password, name = '') {
     try { localStorage.setItem('kaarigar_user_name', cleanName); } catch {}
   }
 
+  const cleanPhone = (phone || '').replace(/[\s-]/g, '');
+  let normalizedPhone = '';
+  if (cleanPhone) {
+    normalizedPhone = cleanPhone.startsWith('+') ? cleanPhone : `+91${cleanPhone.replace(/^0+/, '')}`;
+    try { localStorage.setItem('kaarigar_user_phone', normalizedPhone); } catch {}
+  }
+
   const userAttributes = { email };
   if (cleanName) {
     userAttributes.name = cleanName;
+  }
+  if (normalizedPhone) {
+    userAttributes.phone_number = normalizedPhone;
   }
 
   return await amplifySignUp({
@@ -150,6 +162,18 @@ export async function apiSignUp(email, password, name = '') {
 
 export async function apiConfirmSignUp(email, code) {
   return await amplifyConfirmSignUp({ username: email, confirmationCode: code });
+}
+
+export async function apiResetPassword(email) {
+  return await amplifyResetPassword({ username: email });
+}
+
+export async function apiConfirmResetPassword(email, code, newPassword) {
+  return await amplifyConfirmResetPassword({
+    username: email,
+    confirmationCode: code,
+    newPassword,
+  });
 }
 
 export async function apiGetCurrentUser() {
@@ -416,6 +440,16 @@ export async function submitEnquiry(enquiryData) {
   return request('/enquiry', {
     method: 'POST',
     body: JSON.stringify(enquiryData),
+  });
+}
+
+export async function saveEnquiryNote(shopId, enquiryId, artisanNote) {
+  if (isMock) {
+    return { ok: true, artisanNote };
+  }
+  return request('/enquiry', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'saveNote', shopId, enquiryId, artisanNote }),
   });
 }
 

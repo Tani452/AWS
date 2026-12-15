@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { LanguageProvider } from './context/LanguageContext';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import Navbar from './components/Navbar';
 import OfflineBanner from './components/OfflineBanner';
 
@@ -13,6 +13,7 @@ import MyShopScreen from './screens/MyShopScreen';
 import PublicShopScreen from './screens/PublicShopScreen';
 import ImpactScreen from './screens/ImpactScreen';
 import ExploreShopsScreen from './screens/ExploreShopsScreen';
+import InquiriesScreen from './screens/InquiriesScreen';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -28,7 +29,12 @@ function ProtectedRoute({ children }) {
 
 function AppContent() {
   const location = useLocation();
+  const { stopAllAudio } = useLanguage();
   const isBuyerStorefront = location.pathname.startsWith('/shop');
+
+  useEffect(() => {
+    stopAllAudio();
+  }, [location.pathname, stopAllAudio]);
 
   return (
     <div className="min-h-screen bg-amber-50 flex flex-col font-sans">
@@ -71,6 +77,14 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <ImpactScreen />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/inquiries"
+            element={
+              <ProtectedRoute>
+                <InquiriesScreen />
               </ProtectedRoute>
             }
           />

@@ -126,13 +126,13 @@ export function applyAutoLevels(ctx, width, height) {
  * Composites an image source (Image, Canvas, or ImageBitmap) onto a 1:1 square canvas.
  * Supported background choices:
  * - 'white': #FFFFFF (clean standard marketplace)
- * - 'cream': #FAF7EE (warm ivory handicraft aesthetic)
+ * - 'cream': #F5EBD6 (warm ivory handicraft aesthetic)
  * - 'black': #18181B (dramatic jewelry/metalcraft contrast)
  */
 export async function compositeOnSquareBackground(imageElement, bgColorKey = 'white', applyLighting = true) {
   const bgColors = {
     white: '#FFFFFF',
-    cream: '#FAF7EE',
+    cream: '#F5EBD6',
     black: '#18181B',
   };
   const fillColor = bgColors[bgColorKey] || '#FFFFFF';
@@ -145,6 +145,19 @@ export async function compositeOnSquareBackground(imageElement, bgColorKey = 'wh
   const pad = Math.round(maxDim * 0.04);
   const squareSize = maxDim + pad * 2;
 
+  // Apply lighting fix ONLY to the foreground image before compositing,
+  // so auto-levels never washes out the studio background color (e.g. warm ivory -> white).
+  let foregroundSource = imageElement;
+  if (applyLighting) {
+    const fgCanvas = document.createElement('canvas');
+    fgCanvas.width = w;
+    fgCanvas.height = h;
+    const fgCtx = fgCanvas.getContext('2d');
+    fgCtx.drawImage(imageElement, 0, 0, w, h);
+    applyAutoLevels(fgCtx, w, h);
+    foregroundSource = fgCanvas;
+  }
+
   const canvas = document.createElement('canvas');
   canvas.width = squareSize;
   canvas.height = squareSize;
@@ -154,15 +167,10 @@ export async function compositeOnSquareBackground(imageElement, bgColorKey = 'wh
   ctx.fillStyle = fillColor;
   ctx.fillRect(0, 0, squareSize, squareSize);
 
-  // Center image inside square
+  // Center foreground image inside square
   const destX = Math.round((squareSize - w) / 2);
   const destY = Math.round((squareSize - h) / 2);
-  ctx.drawImage(imageElement, destX, destY, w, h);
-
-  // Optional lighting fix
-  if (applyLighting) {
-    applyAutoLevels(ctx, squareSize, squareSize);
-  }
+  ctx.drawImage(foregroundSource, destX, destY, w, h);
 
   return new Promise((resolve) => {
     canvas.toBlob(

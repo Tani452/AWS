@@ -196,7 +196,7 @@ export default function HomeScreen() {
       {/* Alert banner if pending buyer inquiries */}
       {(stats.enquiriesCount > 0 || (stats.enquiries && stats.enquiries.length > 0)) && (
         <div
-          onClick={() => setShowEnquiriesModal(true)}
+          onClick={() => navigate('/inquiries')}
           className="bg-amber-100/70 border border-saffron-300 rounded-3xl p-4 flex items-center justify-between cursor-pointer hover:shadow-md transition-all active:scale-[0.99]"
         >
           <div className="flex items-center space-x-3">
@@ -216,7 +216,7 @@ export default function HomeScreen() {
           <button
             onClick={(e) => {
               e.stopPropagation();
-              setShowEnquiriesModal(true);
+              navigate('/inquiries');
             }}
             className="px-4 py-2 bg-saffron-600 hover:bg-saffron-700 text-white text-xs font-bold rounded-xl shadow-sm shrink-0"
           >
@@ -243,7 +243,7 @@ export default function HomeScreen() {
 
         {/* Metric 2: Enquiries (Interactive) */}
         <div
-          onClick={() => setShowEnquiriesModal(true)}
+          onClick={() => navigate('/inquiries')}
           className="bg-white rounded-3xl p-4 md:p-5 border border-amber-200/80 hover:border-saffron-400 shadow-sm hover:shadow-md space-y-1 text-left cursor-pointer active:scale-95 transition-all group"
           title="Click to view customer inquiries"
         >

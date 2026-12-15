@@ -4,6 +4,8 @@ import {
   apiLogin,
   apiSignUp,
   apiConfirmSignUp,
+  apiResetPassword,
+  apiConfirmResetPassword,
   apiSignOut,
 } from '../api';
 
@@ -39,8 +41,16 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const signup = async (email, password, name = '') => {
-    return await apiSignUp(email, password, name);
+  const signup = async (email, password, name = '', phone = '') => {
+    return await apiSignUp(email, password, name, phone);
+  };
+
+  const forgotPassword = async (email) => {
+    return await apiResetPassword(email);
+  };
+
+  const confirmForgotPassword = async (email, code, newPassword) => {
+    return await apiConfirmResetPassword(email, code, newPassword);
   };
 
   const verify = async (email, code) => {
@@ -60,7 +70,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, verify, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, verify, forgotPassword, confirmForgotPassword, logout }}>
       {children}
     </AuthContext.Provider>
   );

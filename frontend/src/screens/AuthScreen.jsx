@@ -2,19 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useNavigate } from 'react-router-dom';
-import { KeyRound, Mail, ArrowRight, ShieldCheck, Volume2, User } from 'lucide-react';
+import { KeyRound, Mail, ArrowRight, ArrowLeft, ShieldCheck, Volume2, User, Phone } from 'lucide-react';
 
 export default function AuthScreen() {
-  const { user, login, signup, verify, logout } = useAuth();
+  const { user, login, signup, verify, forgotPassword, confirmForgotPassword, logout } = useAuth();
   const { t, speak } = useLanguage();
   const navigate = useNavigate();
 
-  const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'verify'
+  const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'verify' | 'forgot' | 'forgot_confirm'
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [infoMessage, setInfoMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -27,20 +29,25 @@ export default function AuthScreen() {
   const handleSubmit = async (e) => {
     e?.preventDefault?.();
     setError('');
+    setInfoMessage('');
     setLoading(true);
 
     const cleanEmail = email.trim();
     const cleanPassword = password;
     const cleanName = name.trim();
+    const cleanPhone = phone.trim();
 
     try {
       if (mode === 'login') {
+        if (cleanPhone) {
+          try { localStorage.setItem('kaarigar_user_phone', cleanPhone); } catch {}
+        }
         const loggedUser = await login(cleanEmail, cleanPassword);
         if (loggedUser) {
           navigate('/home', { replace: true });
         }
       } else if (mode === 'signup') {
-        const res = await signup(cleanEmail, cleanPassword, cleanName);
+        const res = await signup(cleanEmail, cleanPassword, cleanName, cleanPhone);
         // If auto-confirmed (via PreSignUp Lambda trigger) or already complete:
         if (res?.isSignUpComplete || res?.nextStep?.signUpStep === 'DONE') {
           await login(cleanEmail, cleanPassword);
@@ -61,6 +68,18 @@ export default function AuthScreen() {
           setMode('login');
           setError('');
         }
+      } else if (mode === 'forgot') {
+        await forgotPassword(cleanEmail);
+        setCode('');
+        setPassword('');
+        setInfoMessage('OTP sent to your registered email. Please enter it below.');
+        setMode('forgot_confirm');
+      } else if (mode === 'forgot_confirm') {
+        await confirmForgotPassword(cleanEmail, code.trim(), cleanPassword);
+        setCode('');
+        setPassword('');
+        setInfoMessage('Password updated successfully! Please log in with your new password.');
+        setMode('login');
       }
     } catch (err) {
       console.error('Auth error:', err);
@@ -115,16 +134,93 @@ export default function AuthScreen() {
           </button>
         </div>
 
-        {/* Error message card */}
+        {/* Error / Info message card */}
         {error && (
           <div className="mb-4 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold">
             {error}
           </div>
         )}
+        {infoMessage && (
+          <div className="mb-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold">
+            {infoMessage}
+          </div>
+        )}
 
         {/* Form fields */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          {mode !== 'verify' ? (
+          {mode === 'forgot' || mode === 'forgot_confirm' ? (
+            <>
+              <div className="flex items-center justify-between mb-1">
+                <h2 className="text-lg font-extrabold text-indigo-900">
+                  {mode === 'forgot' ? 'Reset Password' : 'Enter OTP & New Password'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => { setMode('login'); setError(''); setInfoMessage(''); }}
+                  className="inline-flex items-center space-x-1 text-xs font-bold text-saffron-700 hover:text-saffron-800"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back to Login</span>
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                  {t('emailLabel')}
+                </label>
+                <div className="relative">
+                  <Mail className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="artisan@email.com"
+                    className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-300 focus:border-saffron-600 focus:ring-2 focus:ring-saffron-500/20 bg-white text-slate-900 text-base font-medium outline-none"
+                  />
+                </div>
+              </div>
+
+              {mode === 'forgot_confirm' && (
+                <>
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                      OTP Code
+                    </label>
+                    <div className="relative">
+                      <ShieldCheck className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-saffron-600" />
+                      <input
+                        type="text"
+                        required
+                        value={code}
+                        onChange={(e) => setCode(e.target.value)}
+                        placeholder="123456"
+                        className="w-full pl-11 pr-4 py-3.5 rounded-xl border-2 border-saffron-500 bg-white text-slate-900 text-lg font-bold tracking-widest outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                      New Password (min 8 characters)
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="password"
+                        required
+                        minLength={8}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-300 focus:border-saffron-600 focus:ring-2 focus:ring-saffron-500/20 bg-white text-slate-900 text-base font-medium outline-none"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          ) : mode !== 'verify' ? (
             <>
               {mode === 'signup' && (
                 <div>
@@ -164,8 +260,35 @@ export default function AuthScreen() {
 
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                  {t('passwordLabel')}
+                  Phone Number
                 </label>
+                <div className="relative">
+                  <Phone className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+91 98765 43210"
+                    className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-300 focus:border-saffron-600 focus:ring-2 focus:ring-saffron-500/20 bg-white text-slate-900 text-base font-medium outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-sm font-bold text-slate-700">
+                    {t('passwordLabel')}
+                  </label>
+                  {mode === 'login' && (
+                    <button
+                      type="button"
+                      onClick={() => { setMode('forgot'); setError(''); setInfoMessage(''); }}
+                      className="text-xs font-bold text-saffron-700 hover:text-saffron-800 hover:underline"
+                    >
+                      Forgot Password?
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <KeyRound className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
@@ -209,6 +332,10 @@ export default function AuthScreen() {
               <span>
                 {loading
                   ? '...'
+                  : mode === 'forgot'
+                  ? 'Send OTP'
+                  : mode === 'forgot_confirm'
+                  ? 'Reset Password'
                   : mode === 'verify'
                   ? t('verifyCodeBtn')
                   : mode === 'login'

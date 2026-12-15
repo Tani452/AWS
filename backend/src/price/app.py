@@ -157,6 +157,7 @@ def lambda_handler(event, context=None):
             f"{ref_context}\n"
             f"IMPORTANT: You MUST calculate the recommended selling price PER SINGLE FINISHED UNIT (per piece).\n"
             f"- When quantity produced is higher (e.g. 2 or more units), the per-unit material cost, labor cost, and selling price MUST be lower than for a single unit batch.\n"
+            f"- When labor time is less than 1 hour (e.g. 0.5 hrs), scale the price proportionally lower than a 1-hour piece; never raise the price for shorter work time.\n"
             f"Ensure suggested_price >= unit_cost_floor (₹{unit_cost_floor}).\n"
             f"Ensure min_price >= unit_cost_floor (₹{unit_cost_floor})."
         )
@@ -199,8 +200,8 @@ def lambda_handler(event, context=None):
                 reason_en = f"Calculated per unit for a batch of {quantity} pieces: ₹{unit_material:.0f} materials, ₹{unit_labour:.0f} artisan wages ({hours_of_work/quantity:.1f} hrs/unit @ ₹100/hr), and a {int(margin_pct*100)}% {category} craft benchmark margin."
                 reason_hi = f"{quantity} नग के उत्पादन बैच के आधार पर प्रति नग: ₹{unit_material:.0f} सामग्री, ₹{unit_labour:.0f} कारीगर मजदूरी ({hours_of_work/quantity:.1f} घंटे) और {category} शिल्प के लिए {int(margin_pct*100)}% उचित लाभ जोड़कर यह प्रति इकाई मूल्य तय किया गया है।"
             else:
-                reason_en = f"Calculated for a single handcrafted piece: ₹{unit_material:.0f} materials, ₹{unit_labour:.0f} artisan wages ({hours_of_work:.0f} hrs @ ₹100/hr), and a {int(margin_pct*100)}% {category} craft benchmark margin."
-                reason_hi = f"प्रति नग: ₹{unit_material:.0f} सामग्री लागत, ₹{unit_labour:.0f} कारीगर मजदूरी ({hours_of_work:.0f} घंटे) और {category} शिल्प के लिए {int(margin_pct*100)}% उचित लाभ जोड़कर यह मूल्य तय किया गया है।"
+                reason_en = f"Calculated for a single handcrafted piece: ₹{unit_material:.0f} materials, ₹{unit_labour:.0f} artisan wages ({hours_of_work:.1f} hrs @ ₹100/hr), and a {int(margin_pct*100)}% {category} craft benchmark margin."
+                reason_hi = f"प्रति नग: ₹{unit_material:.0f} सामग्री लागत, ₹{unit_labour:.0f} कारीगर मजदूरी ({hours_of_work:.1f} घंटे) और {category} शिल्प के लिए {int(margin_pct*100)}% उचित लाभ जोड़कर यह मूल्य तय किया गया है।"
 
             ai_result = {
                 "suggested_price": round(suggested, 2),

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { getShop, submitEnquiry } from '../api';
-import { MessageSquare, Check, Volume2, Share2, Sparkles, X, Globe, ShieldCheck } from 'lucide-react';
+import { MessageSquare, Check, Volume2, Share2, Sparkles, X, Globe, ShieldCheck, ShoppingCart, Plus, Minus, Trash2 } from 'lucide-react';
 import { playProductAudio, LANGUAGES } from '../i18n';
 import ArtisanImage from '../components/ArtisanImage';
 
@@ -23,6 +23,67 @@ export default function PublicShopScreen() {
   const [honeypot, setHoneypot] = useState(''); // Anti-spam trap
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState(false);
+
+  // Single-shop Cart (strictly scoped to current shopId)
+  const [cart, setCart] = useState([]);
+  const [showCartModal, setShowCartModal] = useState(false);
+  const [cartSuccess, setCartSuccess] = useState(false);
+
+  useEffect(() => {
+    setCart([]);
+    setShowCartModal(false);
+    setCartSuccess(false);
+  }, [shopId]);
+
+  const addToCart = (product, title) => {
+    setCart((prev) => {
+      const existing = prev.find((it) => it.productId === product.productId);
+      if (existing) {
+        return prev.map((it) =>
+          it.productId === product.productId ? { ...it, quantity: it.quantity + 1 } : it
+        );
+      }
+      return [...prev, { productId: product.productId, title, price: product.price, quantity: 1 }];
+    });
+  };
+
+  const updateCartQty = (productId, delta) => {
+    setCart((prev) =>
+      prev
+        .map((it) => (it.productId === productId ? { ...it, quantity: it.quantity + delta } : it))
+        .filter((it) => it.quantity > 0)
+    );
+  };
+
+  const handleCartSubmit = async (e) => {
+    e.preventDefault();
+    if (!buyerName.trim() || !buyerContact.trim() || cart.length === 0) return;
+    setSubmitting(true);
+    try {
+      const totalQty = cart.reduce((sum, it) => sum + it.quantity, 0);
+      await submitEnquiry({
+        shopId,
+        productId: 'cart',
+        items: cart,
+        buyerName: buyerName.trim(),
+        buyerContact: buyerContact.trim(),
+        message: message.trim() || `Common inquiry for ${cart.length} items from your shop`,
+        quantity: totalQty,
+        honeypot,
+      });
+      setCartSuccess(true);
+      setCart([]);
+      setTimeout(() => {
+        setShowCartModal(false);
+        setCartSuccess(false);
+        setMessage('');
+      }, 2200);
+    } catch (err) {
+      console.error('Cart enquiry failed:', err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const currentLangObj = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
 
@@ -301,11 +362,127 @@ export default function PublicShopScreen() {
                     <span>WhatsApp</span>
                   </button>
                 </div>
+
+                {/* Add to Cart (Single-Shop) */}
+                <button
+                  type="button"
+                  onClick={() => addToCart(p, displayTitle)}
+                  className="w-full min-h-[40px] bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs rounded-2xl flex items-center justify-center space-x-1.5 transition-all active:scale-[0.98]"
+                >
+                  <ShoppingCart className="w-3.5 h-3.5 text-saffron-600" />
+                  <span>
+                    {cart.find((it) => it.productId === p.productId)
+                      ? `In Cart (${cart.find((it) => it.productId === p.productId).quantity}) + Add More`
+                      : 'Add to Cart'}
+                  </span>
+                </button>
               </div>
             </div>
           );
         })}
       </div>
+
+      {/* Floating Single-Shop Cart Bar */}
+      {cart.length > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-md">
+          <button
+            type="button"
+            onClick={() => setShowCartModal(true)}
+            className="w-full py-3.5 px-5 bg-indigo-950 hover:bg-indigo-900 text-white rounded-2xl shadow-2xl flex items-center justify-between font-bold text-sm transition-transform active:scale-95"
+          >
+            <div className="flex items-center space-x-2">
+              <ShoppingCart className="w-5 h-5 text-amber-300" />
+              <span>{cart.reduce((s, it) => s + it.quantity, 0)} item(s) in Cart</span>
+            </div>
+            <span className="px-3 py-1 bg-saffron-600 rounded-xl text-xs font-extrabold">
+              Send Common Inquiry →
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Common Cart Inquiry Modal */}
+      {showCartModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 overflow-y-auto">
+          <div className="bg-white rounded-3xl w-full max-w-lg p-5 space-y-4 shadow-2xl my-auto">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-base font-black text-indigo-950 flex items-center space-x-2">
+                <ShoppingCart className="w-5 h-5 text-saffron-600" />
+                <span>Common Shop Inquiry ({cart.length} items)</span>
+              </h3>
+              <button
+                onClick={() => setShowCartModal(false)}
+                className="w-10 h-10 text-slate-500 hover:text-slate-800 rounded-full flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {cartSuccess ? (
+              <div className="py-8 text-center space-y-2">
+                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                  <Check className="w-6 h-6" />
+                </div>
+                <p className="font-bold text-slate-900">Common Inquiry Sent!</p>
+                <p className="text-xs text-slate-500">The artisan will contact you shortly.</p>
+              </div>
+            ) : (
+              <form onSubmit={handleCartSubmit} className="space-y-3">
+                <div className="max-h-40 overflow-y-auto space-y-2 bg-amber-50/60 p-3 rounded-2xl border border-amber-200">
+                  {cart.map((it) => (
+                    <div key={it.productId} className="flex items-center justify-between text-xs font-bold text-slate-800 gap-2">
+                      <span className="truncate flex-1">{it.title} (₹{it.price})</span>
+                      <div className="flex items-center space-x-1.5">
+                        <button type="button" onClick={() => updateCartQty(it.productId, -1)} className="w-6 h-6 rounded-lg bg-white border border-slate-300 flex items-center justify-center">
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="w-5 text-center">{it.quantity}</span>
+                        <button type="button" onClick={() => updateCartQty(it.productId, 1)} className="w-6 h-6 rounded-lg bg-white border border-slate-300 flex items-center justify-center">
+                          <Plus className="w-3 h-3" />
+                        </button>
+                        <button type="button" onClick={() => updateCartQty(it.productId, -it.quantity)} className="w-6 h-6 rounded-lg text-red-600 hover:bg-red-50 flex items-center justify-center">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <input
+                  type="text"
+                  required
+                  value={buyerName}
+                  onChange={(e) => setBuyerName(e.target.value)}
+                  placeholder="Your Name"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-saffron-600"
+                />
+                <input
+                  type="text"
+                  required
+                  value={buyerContact}
+                  onChange={(e) => setBuyerContact(e.target.value)}
+                  placeholder="Phone / WhatsApp Number"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-saffron-600"
+                />
+                <textarea
+                  rows={2}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Message / delivery details (optional)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-saffron-600 resize-none"
+                />
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3 bg-saffron-600 hover:bg-saffron-700 disabled:opacity-60 text-white font-extrabold text-sm rounded-2xl shadow-sm"
+                >
+                  {submitting ? 'Sending...' : 'Send Common Inquiry'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Product Detail & Enquiry Modal */}
       {selectedProduct && (

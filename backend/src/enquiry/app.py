@@ -37,6 +37,31 @@ def lambda_handler(event, context):
                 "message": "Enquiry submitted successfully",
             }, status_code=200)
 
+    region_name = os.environ.get("AWS_REGION_NAME", "ap-southeast-2")
+    table_name = os.environ.get("ENQUIRIES_TABLE", "kalamitra-enquiries")
+    dynamodb = boto3.resource("dynamodb", region_name=region_name)
+    table = dynamodb.Table(table_name)
+
+    # 1b. Handle artisan note update on an existing enquiry
+    if body.get("action") == "saveNote":
+        shop_id = str(body.get("shopId", "")).strip()
+        enquiry_id = str(body.get("enquiryId", "")).strip()
+        artisan_note = str(body.get("artisanNote", "")).strip()[:1000]
+        if not shop_id or not enquiry_id:
+            return error_response("shopId and enquiryId are required", status_code=400)
+        try:
+            table.update_item(
+                Key={"shopId": shop_id, "enquiryId": enquiry_id},
+                UpdateExpression="SET artisanNote = :n, updatedAt = :u",
+                ExpressionAttributeValues={
+                    ":n": artisan_note,
+                    ":u": datetime.now(timezone.utc).isoformat(),
+                },
+            )
+            return success_response({"ok": True, "artisanNote": artisan_note})
+        except Exception as e:
+            return error_response(f"Failed to save note: {str(e)}", status_code=500)
+
     # 2. Input validation and length capping
     try:
         validate_payload(
@@ -66,11 +91,17 @@ def lambda_handler(event, context):
     buyer_contact = body["buyerContact"].strip()
     message = body["message"].strip()
 
-    region_name = os.environ.get("AWS_REGION_NAME", "ap-southeast-2")
-    table_name = os.environ.get("ENQUIRIES_TABLE", "kalamitra-enquiries")
-
-    dynamodb = boto3.resource("dynamodb", region_name=region_name)
-    table = dynamodb.Table(table_name)
+    raw_items = body.get("items")
+    clean_items = []
+    if isinstance(raw_items, list):
+        for entry in raw_items[:20]:
+            if isinstance(entry, dict):
+                clean_items.append({
+                    "productId": str(entry.get("productId", ""))[:100],
+                    "title": str(entry.get("title", ""))[:120],
+                    "price": str(entry.get("price", ""))[:30],
+                    "quantity": int(entry.get("quantity", 1)) if str(entry.get("quantity", 1)).isdigit() else 1,
+                })
 
     enquiry_id = str(uuid.uuid4())
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -86,6 +117,8 @@ def lambda_handler(event, context):
         "createdAt": now_iso,
         "status": "new",
     }
+    if clean_items:
+        item["items"] = clean_items
 
     try:
         table.put_item(Item=item)

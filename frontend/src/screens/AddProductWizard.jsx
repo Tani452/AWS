@@ -516,7 +516,7 @@ export default function AddProductWizard() {
       const rec = await getPriceRecommendation({
         category: category || 'handicrafts',
         materialCostInr: Number(materialCost) || 0,
-        hoursOfWork: Number(hoursWorked) || 1,
+        hoursOfWork: Number.isFinite(Number(hoursWorked)) && hoursWorked !== '' ? Math.max(0, Number(hoursWorked)) : 1,
         quantity: Number(quantity) || 1,
         imageKey: finalImageKey,
         description: catalog?.description_en || editDescEn || transcript || '',
@@ -931,7 +931,7 @@ export default function AddProductWizard() {
                 <div className="grid grid-cols-3 gap-2.5 pt-1">
                   {[
                     { id: 'white', label: t('bgChoiceWhite'), bgClass: 'bg-white', borderClass: 'border-slate-300' },
-                    { id: 'cream', label: t('bgChoiceCream'), bgClass: 'bg-[#FAF7EE]', borderClass: 'border-amber-200' },
+                    { id: 'cream', label: t('bgChoiceCream'), bgClass: 'bg-[#F5EBD6]', borderClass: 'border-amber-200' },
                     { id: 'black', label: t('bgChoiceBlack'), bgClass: 'bg-[#18181B] text-white', borderClass: 'border-slate-800' },
                   ].map((b) => (
                     <button

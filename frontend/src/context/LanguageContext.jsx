@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState } from 'react';
-import { LANGUAGES, t as translate, speakText, DICTIONARY, AUDIO_CLIPS, playAudioClip, playProductAudio, stopAllAudio } from '../i18n';
+import React, { createContext, useContext, useState, useRef, useCallback } from 'react';
+import { LANGUAGES, t as translate, speakText, DICTIONARY, AUDIO_CLIPS, playAudioClip, playProductAudio, stopAllAudio as stopI18nAudio } from '../i18n';
 import { getSynthesizedAudio } from '../api';
 
 const LanguageContext = createContext(null);
@@ -8,6 +8,22 @@ export function LanguageProvider({ children }) {
   const [lang, setLangState] = useState(() => {
     return localStorage.getItem('kalamitra_lang') || 'hi';
   });
+  const dynamicAudioRef = useRef(null);
+  const speakSeqRef = useRef(0);
+
+  const stopAllAudio = useCallback(() => {
+    speakSeqRef.current += 1;
+    if (dynamicAudioRef.current) {
+      try {
+        dynamicAudioRef.current.pause();
+        dynamicAudioRef.current.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      dynamicAudioRef.current = null;
+    }
+    stopI18nAudio();
+  }, []);
 
   const setLang = (newLang) => {
     setLangState(newLang);
@@ -52,15 +68,23 @@ export function LanguageProvider({ children }) {
     }
 
     if (textToSpeak && textToSpeak.trim()) {
+      const mySeq = ++speakSeqRef.current;
       try {
-        stopAllAudio();
+        stopI18nAudio();
+        if (dynamicAudioRef.current) {
+          dynamicAudioRef.current.pause();
+          dynamicAudioRef.current = null;
+        }
         const res = await getSynthesizedAudio(textToSpeak, lang);
+        if (mySeq !== speakSeqRef.current) return; // User navigated away or stopped audio
         if (res?.audioDataUrl) {
           const dynamicAudio = new Audio(res.audioDataUrl);
+          dynamicAudioRef.current = dynamicAudio;
           dynamicAudio.play().catch(console.warn);
           return;
         }
       } catch (err) {
+        if (mySeq !== speakSeqRef.current) return;
         console.warn('Dynamic speech synthesis notice:', err);
       }
     }
