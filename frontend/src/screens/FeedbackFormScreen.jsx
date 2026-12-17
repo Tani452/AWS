@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { getShop, submitBuyerFeedback } from '../api';
-import { Check, Upload, Star, ShieldCheck } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import { LANGUAGES } from '../i18n';
+import { Check, Upload, Star, ShieldCheck, Globe } from 'lucide-react';
 
 function compressImageToDataUrl(file, maxDim = 720) {
   return new Promise((resolve, reject) => {
@@ -36,6 +38,9 @@ function compressImageToDataUrl(file, maxDim = 720) {
 
 export default function FeedbackFormScreen() {
   const { shopId } = useParams();
+  const { lang, setLang } = useLanguage();
+  const [showLangMenu, setShowLangMenu] = useState(false);
+  const currentLangObj = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
   const [shopProducts, setShopProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [selectedProducts, setSelectedProducts] = useState([]);
@@ -129,7 +134,34 @@ export default function FeedbackFormScreen() {
   return (
     <div className="min-h-screen bg-amber-50 py-6 px-4">
       <div className="max-w-lg mx-auto bg-white rounded-3xl border border-amber-200 shadow-xl p-6 space-y-5">
-        <div className="text-center space-y-1 border-b border-amber-100 pb-4">
+        <div className="text-center space-y-1 border-b border-amber-100 pb-4 relative">
+          <div className="flex justify-end mb-2" data-no-translate="true">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowLangMenu(!showLangMenu)}
+                className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-slate-800 font-bold text-xs"
+              >
+                <Globe className="w-3.5 h-3.5 text-saffron-600" />
+                <span>{currentLangObj.label}</span>
+              </button>
+              {showLangMenu && (
+                <div className="absolute right-0 mt-1 w-44 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 py-1.5 max-h-64 overflow-y-auto text-left">
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      onClick={() => { setLang(l.code); setShowLangMenu(false); }}
+                      className={`w-full text-left px-3 py-2 flex items-center justify-between text-xs font-semibold hover:bg-amber-50 ${l.code === lang ? 'text-saffron-600 bg-amber-50 font-bold' : 'text-slate-800'}`}
+                    >
+                      <span>{l.label}</span>
+                      <span className="text-[10px] text-slate-400">{l.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold mb-1">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>KAARIGAR • Verified Purchase Form</span>

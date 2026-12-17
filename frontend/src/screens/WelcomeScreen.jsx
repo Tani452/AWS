@@ -56,7 +56,7 @@ export default function WelcomeScreen() {
         <h2 className="text-xs md:text-sm font-bold text-slate-500 uppercase tracking-wider text-center mb-3">
           {t('selectLanguage')}
         </h2>
-        <div className="grid grid-cols-3 gap-2.5 max-w-xl mx-auto">
+        <div className="grid grid-cols-3 gap-2.5 max-w-xl mx-auto" data-no-translate="true">
           {LANGUAGES.map((l) => {
             const isSelected = l.code === lang;
             return (

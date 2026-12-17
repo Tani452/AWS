@@ -1,5 +1,6 @@
 """TtsFunction: converts dynamic regional text to natural audio using standard library urllib."""
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import sys
@@ -30,6 +31,15 @@ LANG_MAP = {
 }
 
 
+def _google_translate(text: str, tl: str) -> str:
+    q = urllib.parse.quote(text)
+    url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={tl}&dt=t&q={q}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=5) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        return "".join(part[0] for part in data[0] if part and part[0])
+
+
 def lambda_handler(event, context):
     try:
         body = parse_body(event)
@@ -41,29 +51,67 @@ def lambda_handler(event, context):
         tl = LANG_MAP.get(target_lang, target_lang or "hi")
         if tl == "en-IN":
             tl = "en"
+
+        # Mode A: Batch translate arbitrary strings { texts: [...] }
+        raw_texts = body.get("texts")
+        if isinstance(raw_texts, list) and raw_texts:
+            unique_texts = []
+            seen = set()
+            for t in raw_texts[:40]:
+                s = str(t).strip()[:500]
+                if s and s not in seen:
+                    seen.add(s)
+                    unique_texts.append(s)
+            text_map = {}
+
+            def _tr_text(s):
+                try:
+                    return s, _google_translate(s, tl)
+                except Exception:
+                    return s, ""
+
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                for orig, tr in ex.map(_tr_text, unique_texts):
+                    if tr:
+                        text_map[orig] = tr
+            return success_response({"textMap": text_map})
+
+        # Mode B: Translate product items { items: [{ id, title, desc? }] }
         items = body.get("items", [])
         if not isinstance(items, list) or not items:
-            return success_response({"translations": {}})
-        translations = {}
-        for it in items[:15]:
+            return success_response({"translations": {}, "descTranslations": {}})
+
+        def _tr_item(it):
             if not isinstance(it, dict):
-                continue
+                return None, "", ""
             item_id = str(it.get("id", "")).strip()
-            src_text = str(it.get("title", "")).strip()[:200]
-            if not item_id or not src_text:
-                continue
+            src_title = str(it.get("title", "")).strip()[:200]
+            src_desc = str(it.get("desc", "")).strip()[:600]
+            if not item_id:
+                return None, "", ""
+            tr_title, tr_desc = "", ""
             try:
-                q = urllib.parse.quote(src_text)
-                url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={tl}&dt=t&q={q}"
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req, timeout=5) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                    translated = "".join(part[0] for part in data[0] if part and part[0])
-                    if translated:
-                        translations[item_id] = translated
+                if src_title:
+                    tr_title = _google_translate(src_title, tl)
             except Exception as e:
-                print(f"Translate notice for {item_id}: {e}")
-        return success_response({"translations": translations})
+                print(f"Translate title notice for {item_id}: {e}")
+            try:
+                if src_desc:
+                    tr_desc = _google_translate(src_desc, tl)
+            except Exception as e:
+                print(f"Translate desc notice for {item_id}: {e}")
+            return item_id, tr_title, tr_desc
+
+        translations = {}
+        desc_translations = {}
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for item_id, tr_t, tr_d in ex.map(_tr_item, items[:15]):
+                if item_id:
+                    if tr_t:
+                        translations[item_id] = tr_t
+                    if tr_d:
+                        desc_translations[item_id] = tr_d
+        return success_response({"translations": translations, "descTranslations": desc_translations})
 
     try:
         validate_payload(

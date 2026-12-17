@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { runAutoTranslatePass } from './utils/autoTranslate';
 import Navbar from './components/Navbar';
 import OfflineBanner from './components/OfflineBanner';
 
@@ -33,13 +34,32 @@ function ProtectedRoute({ children, allowGovernment = false }) {
 
 function AppContent() {
   const location = useLocation();
-  const { stopAllAudio } = useLanguage();
+  const { stopAllAudio, lang } = useLanguage();
+  const { isGovernment } = useAuth();
   const isBuyerStorefront = location.pathname.startsWith('/shop') || location.pathname.startsWith('/feedback/');
 
   useEffect(() => {
     stopAllAudio();
     window.scrollTo(0, 0);
   }, [location.pathname, stopAllAudio]);
+
+  useEffect(() => {
+    const disabled = Boolean(isGovernment);
+    let timer = null;
+    const triggerPass = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => runAutoTranslatePass(lang, disabled), 60);
+    };
+    runAutoTranslatePass(lang, disabled);
+    if (disabled) return () => { if (timer) clearTimeout(timer); };
+
+    const observer = new MutationObserver(triggerPass);
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return () => {
+      if (timer) clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [lang, location.pathname, isGovernment]);
 
   return (
     <div className="min-h-screen bg-amber-50 flex flex-col font-sans">

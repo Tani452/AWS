@@ -69,16 +69,21 @@ def lambda_handler(event, context):
                 except (ValueError, TypeError):
                     stored_total = 0.0
 
+                if fb_shop_id not in shop_products_cache:
+                    try:
+                        p_resp = products_table.query(
+                            KeyConditionExpression=Key("ownerId").eq(fb_shop_id)
+                        )
+                        shop_products_cache[fb_shop_id] = p_resp.get("Items", [])
+                    except Exception:
+                        shop_products_cache[fb_shop_id] = []
+                prods = shop_products_cache[fb_shop_id]
+                artisan_name = next(
+                    (str(p.get("artisanName", "")).strip() for p in prods if p.get("artisanName")),
+                    f"Artisan ({fb_shop_id[:8]})",
+                )
+
                 if stored_total <= 0 and prod_name_str:
-                    if fb_shop_id not in shop_products_cache:
-                        try:
-                            p_resp = products_table.query(
-                                KeyConditionExpression=Key("ownerId").eq(fb_shop_id)
-                            )
-                            shop_products_cache[fb_shop_id] = p_resp.get("Items", [])
-                        except Exception:
-                            shop_products_cache[fb_shop_id] = []
-                    prods = shop_products_cache[fb_shop_id]
                     selected_names = [n.strip().lower() for n in prod_name_str.split(",") if n.strip()]
                     unit_sum = 0.0
                     for s_name in selected_names:
@@ -96,6 +101,7 @@ def lambda_handler(event, context):
                 feedbacks.append({
                     "feedbackId": str(item.get("enquiryId", "")),
                     "shopId": fb_shop_id,
+                    "artisanName": artisan_name,
                     "buyerName": str(item.get("buyerName", "")),
                     "buyerPhone": str(item.get("buyerPhone", "")),
                     "productName": prod_name_str,

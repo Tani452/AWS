@@ -518,6 +518,20 @@ export async function translateProductTitles(products, targetLang) {
   return result;
 }
 
+export async function translateTextsBatch(texts, targetLang) {
+  if (!texts?.length || !targetLang || isMock) return {};
+  try {
+    const res = await request('/tts', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'translate', targetLang, texts }),
+    });
+    return res?.textMap || {};
+  } catch (err) {
+    console.warn('Batch translation notice:', err);
+    return {};
+  }
+}
+
 export async function exportCatalogCsv() {
   if (isMock) {
     const products = getMockProducts();

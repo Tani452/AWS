@@ -1,5 +1,5 @@
 // Kaarigar Service Worker for Offline PWA Support (v4)
-const CACHE_NAME = 'kaarigar-cache-v5';
+const CACHE_NAME = 'kaarigar-cache-v6';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

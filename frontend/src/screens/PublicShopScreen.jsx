@@ -199,7 +199,7 @@ export default function PublicShopScreen() {
             </button>
 
             {/* Buyer Language Selector Dropdown */}
-            <div className="relative">
+            <div className="relative" data-no-translate="true">
               <button
                 onClick={() => setShowLangMenu(!showLangMenu)}
                 aria-label="Select language"

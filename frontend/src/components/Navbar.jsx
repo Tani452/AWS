@@ -116,7 +116,7 @@ export default function Navbar() {
               </button>
 
               {/* Persistent Language Selector */}
-              <div className="relative">
+              <div className="relative" data-no-translate="true">
                 <button
                   onClick={() => setShowLangMenu(!showLangMenu)}
                   aria-label="Select language"
